@@ -86,3 +86,35 @@ describe("findIssues (verification before export)", () => {
     expect(issues.map((i) => i.field)).toEqual(["discountValue", "taxRate", "withholdingRate"]);
   });
 });
+
+describe("partial payments", () => {
+  const partialDraft = (previouslyPaid: string): ReceiptDraft => {
+    const base = draft({ items: [{ id: "a", description: "Tuition, 2nd instalment", qty: "1", unitPrice: "5000" }] });
+    return {
+      ...base,
+      partial: { enabled: true, totalDue: "20000", previouslyPaid, firstReceiptNo: "JA001" },
+      layout: { ...base.layout, watermark: "partial" },
+    };
+  };
+
+  it("works out the balance from the receipt total", () => {
+    expect(deriveReceipt(partialDraft("5000")).balance).toEqual({
+      totalDue: 2000000n,
+      previouslyPaid: 500000n,
+      thisPayment: 500000n,
+      remaining: 1000000n,
+    });
+  });
+
+  it("has no balance on an ordinary receipt", () => {
+    expect(deriveReceipt(draft()).balance).toBeNull();
+  });
+
+  it("is ready when the payments fit within the amount owed", () => {
+    expect(findIssues(partialDraft("5000"))).toEqual([]);
+  });
+
+  it("flags payments that add up to more than is owed", () => {
+    expect(findIssues(partialDraft("16000")).map((i) => i.field)).toEqual(["partial.totalDue"]);
+  });
+});

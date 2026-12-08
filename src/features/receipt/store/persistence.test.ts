@@ -12,6 +12,8 @@ const fallback = (): PersistedSnapshot => ({
   recentPayers: [],
   rememberPayers: true,
   rememberSignature: false,
+  keepHistory: false,
+  historyLink: null,
 });
 
 describe("restoreSnapshot", () => {
@@ -33,6 +35,22 @@ describe("restoreSnapshot", () => {
     expect(restored.draft.branding.businessName).toBe("Old Shop");
     expect(restored.draft.layout.paperSize).toBe("a4");
     expect(restored.draft.items.length).toBeGreaterThan(0);
+  });
+
+  it("restores the history opt-in and a well-formed link only", () => {
+    const link = { id: "rec-1", number: "DE001", isVoid: false };
+    expect(restoreSnapshot({ keepHistory: true, historyLink: link }, fallback())).toMatchObject({ keepHistory: true, historyLink: link });
+    expect(restoreSnapshot({ keepHistory: "yes", historyLink: { id: 5 } }, fallback())).toMatchObject({
+      keepHistory: false,
+      historyLink: null,
+    });
+  });
+
+  it("restores a partial payment, and gives older saves none", () => {
+    const partial = { enabled: true, totalDue: "20000", previouslyPaid: "5000", firstReceiptNo: "JA001" };
+    expect(restoreSnapshot({ draft: { partial } }, fallback()).draft.partial).toEqual(partial);
+    expect(restoreSnapshot({ draft: {} }, fallback()).draft.partial.enabled).toBe(false);
+    expect(restoreSnapshot({ draft: { partial: { enabled: "yes" } } }, fallback()).draft.partial.enabled).toBe(false);
   });
 
   it("rejects values outside the allowed choices", () => {

@@ -16,7 +16,7 @@ export type Template = (typeof TEMPLATES)[number];
 export const PAPER_SIZES = ["a4", "letter", "half_letter", "thermal_80"] as const;
 export type PaperSize = (typeof PAPER_SIZES)[number];
 
-export const WATERMARKS = ["none", "logo", "paid", "copy", "duplicate"] as const;
+export const WATERMARKS = ["none", "logo", "paid", "partial", "copy", "duplicate"] as const;
 export type Watermark = (typeof WATERMARKS)[number];
 
 export const PAYMENT_METHODS = ["cash", "check", "gcash", "maya", "bank_transfer", "card", "other"] as const;
@@ -119,11 +119,24 @@ export interface Layout {
   readonly includeDuplicate: boolean;
 }
 
+/**
+ * One instalment of a larger amount. The receipt's own total is "this payment";
+ * these fields add the amount owed and what was paid on earlier receipts.
+ */
+export interface PartialPayment {
+  readonly enabled: boolean;
+  readonly totalDue: string;
+  readonly previouslyPaid: string;
+  /** Number of the first receipt for this amount, printed as a reference. */
+  readonly firstReceiptNo: string;
+}
+
 export interface ReceiptDraft {
   readonly branding: Branding;
   readonly details: ReceiptDetails;
   readonly items: readonly LineItem[];
   readonly totals: TotalsSettings;
+  readonly partial: PartialPayment;
   readonly receivedBy: Signatory;
   readonly approvedBy: Signatory | null;
   readonly layout: Layout;
@@ -148,6 +161,12 @@ export const LABEL_KEYS = [
   "zeroRatedSales",
   "withholdingTax",
   "total",
+  "totalDue",
+  "previouslyPaid",
+  "thisPayment",
+  "balance",
+  "fullyPaid",
+  "firstReceipt",
   "amountInWords",
   "paymentMethod",
   "purpose",

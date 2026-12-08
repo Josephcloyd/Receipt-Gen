@@ -1,3 +1,4 @@
+import { NO_PARTIAL_PAYMENT } from "./balance";
 import type {
   Branding,
   LabelKey,
@@ -6,6 +7,7 @@ import type {
   PaymentMethod,
   ReceiptDraft,
   Signatory,
+  Watermark,
 } from "./types";
 
 export const DEFAULT_LABELS: Readonly<Record<LabelKey, string>> = {
@@ -27,6 +29,12 @@ export const DEFAULT_LABELS: Readonly<Record<LabelKey, string>> = {
   zeroRatedSales: "Zero-Rated Sales",
   withholdingTax: "Less: Withholding Tax",
   total: "Total Amount",
+  totalDue: "Total amount due",
+  previouslyPaid: "Paid before",
+  thisPayment: "This payment",
+  balance: "Balance remaining",
+  fullyPaid: "Fully paid",
+  firstReceipt: "First receipt no.",
   amountInWords: "Amount in words",
   paymentMethod: "Payment",
   purpose: "In payment of",
@@ -54,6 +62,15 @@ export const PAYMENT_METHOD_LABELS: Readonly<Record<PaymentMethod, string>> = {
   card: "Card",
   other: "Other",
 };
+
+export const WATERMARK_OPTIONS: ReadonlyArray<{ value: Watermark; label: string }> = [
+  { value: "none", label: "None" },
+  { value: "logo", label: "Faded logo" },
+  { value: "paid", label: "PAID stamp" },
+  { value: "partial", label: "PARTIAL stamp" },
+  { value: "copy", label: "COPY" },
+  { value: "duplicate", label: "DUPLICATE" },
+];
 
 export const DEFAULT_DISCLAIMER = "This document is not valid for claim of input tax.";
 
@@ -139,6 +156,7 @@ export function createDefaultDraft(idFactory: () => string, now: Date = new Date
     },
     items: [newLineItem(idFactory())],
     totals: { discountType: "fixed", discountValue: "0", taxMode: "none", taxRate: "12", withholdingRate: "0" },
+    partial: NO_PARTIAL_PAYMENT,
     receivedBy: DEFAULT_SIGNATORY,
     approvedBy: null,
     layout: { template: "classic", paperSize: "a4", watermark: "none", includeDuplicate: false },

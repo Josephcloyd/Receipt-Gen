@@ -12,11 +12,13 @@ export interface ReceiptView {
   readonly roll: boolean;
   /** Show a DRAFT watermark (receipt not yet verified). */
   readonly draftMark: boolean;
+  /** Show a VOID stamp (a voided receipt opened from history). Wins over every other mark. */
+  readonly voidMark: boolean;
   readonly label: (key: LabelKey) => string;
   readonly cssVars: Readonly<Record<string, string>>;
 }
 
-export function buildView(draft: ReceiptDraft, draftMark: boolean): ReceiptView {
+export function buildView(draft: ReceiptDraft, draftMark: boolean, voidMark = false): ReceiptView {
   const paper = PAPER[draft.layout.paperSize];
   return {
     draft,
@@ -24,6 +26,7 @@ export function buildView(draft: ReceiptDraft, draftMark: boolean): ReceiptView 
     paper,
     roll: isThermal(draft.layout.paperSize),
     draftMark,
+    voidMark,
     label: (key) => labelFor(draft.branding, key),
     cssVars: {
       "--accent": draft.branding.accentColor,

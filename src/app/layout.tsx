@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { ServiceWorkerRegistration } from "@/components/pwa/ServiceWorkerRegistration";
 import { INTRO_SPLASH_SCRIPT } from "@/lib/intro-splash/intro-splash";
 import { fontVariables } from "./fonts";
 import "./globals.css";
@@ -23,7 +24,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* Static string from our own constants, no user input. */}
         <script dangerouslySetInnerHTML={{ __html: INTRO_SPLASH_SCRIPT }} />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        <ServiceWorkerRegistration />
+      </body>
     </html>
   );
 }

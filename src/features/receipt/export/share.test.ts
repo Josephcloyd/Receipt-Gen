@@ -15,6 +15,12 @@ describe("canShareFiles", () => {
     expect(canShareFiles()).toBe(true);
   });
 
+  it("checks images separately from PDFs", () => {
+    vi.stubGlobal("navigator", { canShare: (data: ShareData) => (data.files?.[0]?.type ?? "") === "image/jpeg" });
+    expect(canShareFiles("image/jpeg")).toBe(true);
+    expect(canShareFiles("application/pdf")).toBe(false);
+  });
+
   it("is false when the browser can share links but not files", () => {
     vi.stubGlobal("navigator", { canShare: (data: ShareData) => !data.files });
     expect(canShareFiles()).toBe(false);

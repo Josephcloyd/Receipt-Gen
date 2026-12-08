@@ -64,6 +64,39 @@ function TotalsTable({ view }: { view: ReceiptView }) {
   );
 }
 
+/** For one payment towards a larger amount: what was owed, what is paid, what is left. */
+function BalanceTable({ view }: { view: ReceiptView }) {
+  const { balance, money } = view.derived;
+  const { label } = view;
+  if (!balance) return null;
+  const remaining = balance.remaining > 0n ? balance.remaining : 0n;
+
+  return (
+    <table className="rcpt-totals rcpt-balance">
+      <tbody>
+        <tr>
+          <td>{label("totalDue")}</td>
+          <td>{money(balance.totalDue)}</td>
+        </tr>
+        {balance.previouslyPaid > 0n && (
+          <tr>
+            <td>{label("previouslyPaid")}</td>
+            <td>-{money(balance.previouslyPaid)}</td>
+          </tr>
+        )}
+        <tr>
+          <td>{label("thisPayment")}</td>
+          <td>-{money(balance.thisPayment)}</td>
+        </tr>
+        <tr className="rcpt-total">
+          <td>{label("balance")}</td>
+          <td>{remaining === 0n ? label("fullyPaid") : money(remaining)}</td>
+        </tr>
+      </tbody>
+    </table>
+  );
+}
+
 function Info({ label, value }: { label: string; value: string }) {
   if (value.trim() === "") return null;
   return (
@@ -113,7 +146,7 @@ function Footer({ view }: { view: ReceiptView }) {
 
 /** Last-page block: totals, amount in words, payment info, signatures, footer. */
 export function ClosingBlock({ view, renderSignature }: Props) {
-  const { details, receivedBy, approvedBy } = view.draft;
+  const { details, receivedBy, approvedBy, partial } = view.draft;
   const { label, derived } = view;
 
   return (
@@ -127,8 +160,12 @@ export function ClosingBlock({ view, renderSignature }: Props) {
           <Info label={label("paymentMethod")} value={describePayment(details.paymentMethod, details.paymentDetails)} />
           <Info label={label("purpose")} value={details.purpose} />
           <Info label={label("notes")} value={details.notes} />
+          <Info label={label("firstReceipt")} value={partial.enabled ? partial.firstReceiptNo : ""} />
         </div>
-        <TotalsTable view={view} />
+        <div>
+          <TotalsTable view={view} />
+          <BalanceTable view={view} />
+        </div>
       </div>
 
       <div className="rcpt-signatures">

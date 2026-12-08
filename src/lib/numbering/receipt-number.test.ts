@@ -57,3 +57,16 @@ describe("nextGuestNumber (device-local counter for guest mode)", () => {
     expect(res.number).toBe("MR001");
   });
 });
+
+describe("nextGuestNumber skipping numbers already used on this device", () => {
+  it("moves past numbers the history already holds", () => {
+    const taken = new Set(["JA005", "JA006"]);
+    const res = nextGuestNumber({ year: 2026, month: 1, seq: 4 }, "", new Date(2026, 0, 20), (n) => taken.has(n));
+    expect(res).toEqual({ number: "JA007", counter: { year: 2026, month: 1, seq: 7 } });
+  });
+
+  it("gives the first free number of a new month", () => {
+    const res = nextGuestNumber(null, "OR-", new Date(2026, 1, 1), (n) => n === "OR-FE001");
+    expect(res.number).toBe("OR-FE002");
+  });
+});

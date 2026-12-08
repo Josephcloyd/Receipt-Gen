@@ -30,15 +30,20 @@ export interface GuestCounter {
   readonly seq: number;
 }
 
-/** Next number for guest mode; resets per month and per year. Pure: returns the new counter. */
+/**
+ * Next number for guest mode; resets per month and per year, and skips any
+ * number `isTaken` reports as already issued. Pure: returns the new counter.
+ */
 export function nextGuestNumber(
   previous: GuestCounter | null,
   prefix: string,
   date: Date,
+  isTaken: (number: string) => boolean = () => false,
 ): { number: string; counter: GuestCounter } {
   const year = date.getFullYear();
   const month = date.getMonth() + 1;
   const samePeriod = previous !== null && previous.year === year && previous.month === month;
-  const seq = samePeriod ? previous.seq + 1 : 1;
+  let seq = samePeriod ? previous.seq + 1 : 1;
+  while (isTaken(formatReceiptNumber(prefix, month, seq))) seq += 1;
   return { number: formatReceiptNumber(prefix, month, seq), counter: { year, month, seq } };
 }

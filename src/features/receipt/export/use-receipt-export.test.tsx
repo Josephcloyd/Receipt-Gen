@@ -3,8 +3,8 @@ import { act, cleanup, render } from "@testing-library/react";
 import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useReceiptStore } from "../store/use-receipt-store";
-import { pagesToPdf } from "./render-pdf";
-import { EXPORT_TIMEOUT_MS, usePdfExport, type PdfExport } from "./use-pdf-export";
+import { pagesToImages, pagesToPdf } from "./render-pdf";
+import { EXPORT_TIMEOUT_MS, useReceiptExport, type ReceiptExport } from "./use-receipt-export";
 
 // The real stage needs a browser layout engine; this one is "ready" at once, or never.
 const stage = vi.hoisted(() => ({ behaviour: "ready" as "ready" | "hang" }));
@@ -19,28 +19,28 @@ vi.mock("./PdfStage", async () => {
     },
   };
 });
-vi.mock("./render-pdf", () => ({ pagesToPdf: vi.fn() }));
+vi.mock("./render-pdf", () => ({ pagesToPdf: vi.fn(), pagesToImages: vi.fn() }));
 
-const latest: { current: PdfExport | null } = { current: null };
+const latest: { current: ReceiptExport | null } = { current: null };
 
-function Harness({ showDraftMark }: { showDraftMark: boolean }) {
-  const pdf = usePdfExport(showDraftMark);
+function Harness({ showDraftMark, format = "pdf" }: { showDraftMark: boolean; format?: "pdf" | "image" }) {
+  const pdf = useReceiptExport(format, showDraftMark);
   useEffect(() => {
     latest.current = pdf;
   });
   return <>{pdf.stage}</>;
 }
 
-const api = (): PdfExport => {
+const api = (): ReceiptExport => {
   if (!latest.current) throw new Error("harness not rendered");
   return latest.current;
 };
 
-async function requestPdf(): Promise<PromiseSettledResult<File>> {
+async function requestPdf(): Promise<PromiseSettledResult<File[]>> {
   // Start inside a sync act so React renders the stage; wait in a second one.
-  let request: Promise<File> | undefined;
+  let request: Promise<File[]> | undefined;
   act(() => {
-    request = api().getPdf();
+    request = api().getFiles();
   });
   if (!request) throw new Error("getPdf was not called");
   const started = request;
@@ -51,10 +51,11 @@ async function requestPdf(): Promise<PromiseSettledResult<File>> {
   return result;
 }
 
-describe("usePdfExport", () => {
+describe("useReceiptExport", () => {
   beforeEach(() => {
     stage.behaviour = "ready";
     vi.mocked(pagesToPdf).mockReset();
+    vi.mocked(pagesToImages).mockReset();
     vi.mocked(pagesToPdf).mockResolvedValue(new Blob(["%PDF-1.7"], { type: "application/pdf" }));
     useReceiptStore.getState().updateDetails({ docTitle: "Official Receipt", number: "JA001" });
   });
@@ -70,17 +71,31 @@ describe("usePdfExport", () => {
 
     const first = await requestPdf();
     expect(first.status).toBe("fulfilled");
-    const file = (first as PromiseFulfilledResult<File>).value;
-    expect(file.name).toBe("Official Receipt JA001.pdf");
-    expect(file.type).toBe("application/pdf");
-    expect(api().readyFile).toBe(file);
+    const files = (first as PromiseFulfilledResult<File[]>).value;
+    expect(files.map((f) => [f.name, f.type])).toEqual([["Official Receipt JA001.pdf", "application/pdf"]]);
+    expect(api().readyFiles).toBe(files);
 
     const second = await requestPdf();
-    expect((second as PromiseFulfilledResult<File>).value).toBe(file);
+    expect((second as PromiseFulfilledResult<File[]>).value).toBe(files);
     expect(pagesToPdf).toHaveBeenCalledTimes(1);
 
     act(() => useReceiptStore.getState().updateDetails({ payerName: "Ana" }));
-    expect(api().readyFile).toBeNull();
+    expect(api().readyFiles).toBeNull();
+  });
+
+  it("makes one named JPEG per page when sending as images", async () => {
+    const jpeg = new Blob([new Uint8Array([0xff, 0xd8])], { type: "image/jpeg" });
+    vi.mocked(pagesToImages).mockResolvedValue([jpeg, jpeg]);
+    render(<Harness showDraftMark={false} format="image" />);
+
+    const result = await requestPdf();
+
+    const files = (result as PromiseFulfilledResult<File[]>).value;
+    expect(files.map((f) => [f.name, f.type])).toEqual([
+      ["Official Receipt JA001 (1 of 2).jpg", "image/jpeg"],
+      ["Official Receipt JA001 (2 of 2).jpg", "image/jpeg"],
+    ]);
+    expect(pagesToPdf).not.toHaveBeenCalled();
   });
 
   it("reports a failure and stops being busy", async () => {
@@ -99,9 +114,9 @@ describe("usePdfExport", () => {
     stage.behaviour = "hang";
     render(<Harness showDraftMark={false} />);
 
-    let request: Promise<File> = Promise.resolve(new File([], "x"));
+    let request: Promise<File[]> = Promise.resolve([]);
     act(() => {
-      request = api().getPdf();
+      request = api().getFiles();
     });
     const settled = request.then(
       () => "resolved",
@@ -119,9 +134,9 @@ describe("usePdfExport", () => {
     stage.behaviour = "hang";
     const { unmount } = render(<Harness showDraftMark={false} />);
 
-    let request: Promise<File> = Promise.resolve(new File([], "x"));
+    let request: Promise<File[]> = Promise.resolve([]);
     act(() => {
-      request = api().getPdf();
+      request = api().getFiles();
     });
     unmount();
 

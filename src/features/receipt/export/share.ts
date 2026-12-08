@@ -1,8 +1,8 @@
-/** True when this browser can hand a PDF file to the phone's share sheet. */
-export function canShareFiles(): boolean {
+/** True when this browser can hand a file of this type to the phone's share sheet. */
+export function canShareFiles(type: "application/pdf" | "image/jpeg" = "application/pdf"): boolean {
   if (typeof navigator === "undefined" || typeof navigator.canShare !== "function") return false;
   try {
-    const probe = new File([""], "receipt.pdf", { type: "application/pdf" });
+    const probe = new File([""], type === "image/jpeg" ? "receipt.jpg" : "receipt.pdf", { type });
     return navigator.canShare({ files: [probe] });
   } catch {
     return false;

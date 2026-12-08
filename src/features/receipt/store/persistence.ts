@@ -19,6 +19,7 @@ import {
   type ReceiptDraft,
   type Signatory,
 } from "../model/types";
+import type { HistoryLink } from "../history/model";
 import { newId } from "./ids";
 
 /** What is kept in this browser between visits. Signatures only if the user opted in. */
@@ -29,9 +30,12 @@ export interface PersistedSnapshot {
   readonly recentPayers: readonly SavedPayer[];
   readonly rememberPayers: boolean;
   readonly rememberSignature: boolean;
+  /** Opt-in: keep a history of finished receipts on this device. */
+  readonly keepHistory: boolean;
+  readonly historyLink: HistoryLink | null;
 }
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const isRecord =(v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isPositive = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v > 0;
 
 function isImageAsset(v: unknown): v is ImageAsset {
@@ -108,7 +112,8 @@ function restoreSignatory(base: Signatory, raw: unknown, keepImage: boolean): Si
   return { ...merged, image: keepImage ? merged.image : null, placement: clampPlacement(merged.placement) };
 }
 
-function restoreDraft(base: ReceiptDraft, raw: unknown, keepSignatures: boolean): ReceiptDraft {
+/** Rebuilds a draft from untrusted saved data; signature images only when `keepSignatures`. */
+export function restoreDraft(base: ReceiptDraft, raw: unknown, keepSignatures: boolean): ReceiptDraft {
   const p = isRecord(raw) ? raw : {};
   const details = mergeShape(base.details, p.details);
   const totals = mergeShape(base.totals, p.totals);
@@ -127,6 +132,7 @@ function restoreDraft(base: ReceiptDraft, raw: unknown, keepSignatures: boolean)
       taxMode: oneOf(totals.taxMode, TAX_MODES, base.totals.taxMode),
       discountType: oneOf(totals.discountType, DISCOUNT_TYPES, base.totals.discountType),
     },
+    partial: mergeShape(base.partial, p.partial),
     receivedBy: restoreSignatory(base.receivedBy, p.receivedBy, keepSignatures),
     approvedBy: isRecord(p.approvedBy)
       ? restoreSignatory({ ...DEFAULT_SIGNATORY, roleLabel: "Approved by" }, p.approvedBy, keepSignatures)
@@ -182,7 +188,16 @@ export function restoreSnapshot(raw: unknown, fallback: PersistedSnapshot): Pers
     recentPayers: rememberPayers ? restoreRecentPayers(p.recentPayers) : [],
     rememberPayers,
     rememberSignature,
+    keepHistory: p.keepHistory === true,
+    historyLink: restoreHistoryLink(p.historyLink),
   };
+}
+
+function restoreHistoryLink(raw: unknown): HistoryLink | null {
+  if (!isRecord(raw)) return null;
+  const { id, number, isVoid } = raw;
+  const isShortText = (v: unknown): v is string => typeof v === "string" && v !== "" && v.length <= 100;
+  return isShortText(id) && isShortText(number) && typeof isVoid === "boolean" ? { id, number, isVoid } : null;
 }
 
 /**

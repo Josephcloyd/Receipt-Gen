@@ -9,6 +9,7 @@ import type { ReceiptDraft } from "../model/types";
 type Props = {
   draft: ReceiptDraft;
   showDraftMark: boolean;
+  showVoidMark: boolean;
   /** Called once the pages are laid out, paginated and their fonts and images loaded. */
   onReady: (pages: HTMLElement[]) => void;
   onError: (error: unknown) => void;
@@ -30,8 +31,8 @@ async function settle(root: HTMLElement): Promise<void> {
  * Unlike the preview it has no drag handles, no scaling, and it is laid out even while the
  * preview is hidden (the mobile Edit view).
  */
-export function PdfStage({ draft, showDraftMark, onReady, onError }: Props) {
-  const view = useMemo(() => buildView(draft, showDraftMark), [draft, showDraftMark]);
+export function PdfStage({ draft, showDraftMark, showVoidMark, onReady, onError }: Props) {
+  const view = useMemo(() => buildView(draft, showDraftMark, showVoidMark), [draft, showDraftMark, showVoidMark]);
   const rootRef = useRef<HTMLDivElement>(null);
   const callbacksRef = useRef({ onReady, onError });
 

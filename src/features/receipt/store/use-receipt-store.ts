@@ -15,12 +15,16 @@ import type {
   Branding,
   Layout,
   LineItem,
+  PartialPayment,
   PaymentDetails,
   ReceiptDetails,
   ReceiptDraft,
   Signatory,
   TotalsSettings,
+  Watermark,
 } from "../model/types";
+import type { HistoryLink } from "../history/model";
+import { useHistoryStore } from "../history/use-history-store";
 import { newId } from "./ids";
 import { createDebouncedStorage, restoreSnapshot, type PersistedSnapshot } from "./persistence";
 
@@ -38,6 +42,10 @@ export interface ReceiptState {
   readonly rememberPayers: boolean;
   /** Opt-in: keep signature images on this device between visits. */
   readonly rememberSignature: boolean;
+  /** Opt-in: keep a history of finished receipts on this device. */
+  readonly keepHistory: boolean;
+  /** The history record this receipt was issued as or opened from. */
+  readonly historyLink: HistoryLink | null;
 }
 
 export interface ReceiptActions {
@@ -68,6 +76,17 @@ export interface ReceiptActions {
   forgetPayer(name: string): void;
   setRememberPayers(remember: boolean): void;
   setRememberSignature(remember: boolean): void;
+
+  updatePartial(patch: Partial<Omit<PartialPayment, "enabled">>): void;
+  /** Also swaps the PAID/no stamp for PARTIAL (and back). */
+  setPartialEnabled(enabled: boolean): void;
+
+  setKeepHistory(keep: boolean): void;
+  setHistoryLink(link: HistoryLink | null): void;
+  /** Re-open a finished receipt exactly as issued (to download or send it again). */
+  openFromHistory(draft: ReceiptDraft, link: HistoryLink): void;
+  /** Start a new receipt from a prepared draft (duplicate, next payment): gets the next free number. */
+  startFrom(draft: ReceiptDraft): void;
 }
 
 /** Applies an edit to the draft and clears verification (the user must re-check). */
@@ -92,6 +111,24 @@ const withoutImages = (draft: ReceiptDraft): ReceiptDraft => ({
   ...draft,
   branding: { ...draft.branding, logo: null, headerImage: null, footerImage: null },
 });
+
+/** Numbers already used on this device (history is empty unless the user turned it on). */
+const isTakenNumber = (number: string): boolean => {
+  const wanted = number.toLowerCase();
+  return useHistoryStore.getState().records.some((record) => record.number.toLowerCase() === wanted);
+};
+
+/** PARTIAL replaces PAID or no stamp while a balance is owed; other stamps are the user's choice. */
+const stampFor = (watermark: Watermark, isPartial: boolean): Watermark => {
+  if (isPartial) return watermark === "none" || watermark === "paid" ? "partial" : watermark;
+  return watermark === "partial" ? "none" : watermark;
+};
+
+/** The receipt's own date decides its month code; an unfinished date falls back to today. */
+const numberingDate = (isoDate: string): Date => {
+  const date = new Date(`${isoDate}T00:00:00`);
+  return Number.isNaN(date.getTime()) ? new Date() : date;
+};
 
 /** Writes are batched; a full quota retries without the branding images. */
 const storage = createDebouncedStorage<PersistedSnapshot>(400, (snapshot) => ({
@@ -118,6 +155,8 @@ export const useReceiptStore = create<ReceiptState & ReceiptActions>()(
         recentPayers: [],
         rememberPayers: true,
         rememberSignature: false,
+        keepHistory: false,
+        historyLink: null,
 
         updateBranding: (patch) => edit((d) => ({ ...d, branding: { ...d.branding, ...patch } })),
         updateDetails: (patch) => edit((d) => ({ ...d, details: { ...d.details, ...patch } })),
@@ -148,9 +187,8 @@ export const useReceiptStore = create<ReceiptState & ReceiptActions>()(
 
         assignNextNumber: () =>
           set((s) => {
-            const date = new Date(`${s.draft.details.date}T00:00:00`);
-            const when = Number.isNaN(date.getTime()) ? new Date() : date;
-            const { number, counter } = nextGuestNumber(s.guestCounter, s.draft.branding.numberPrefix, when);
+            const when = numberingDate(s.draft.details.date);
+            const { number, counter } = nextGuestNumber(s.guestCounter, s.draft.branding.numberPrefix, when, isTakenNumber);
             return {
               draft: { ...s.draft, details: { ...s.draft.details, number } },
               guestCounter: counter,
@@ -162,13 +200,14 @@ export const useReceiptStore = create<ReceiptState & ReceiptActions>()(
           set((s) => {
             const fresh = createDefaultDraft(newId);
             const keepSignature = s.rememberSignature;
-            const { number, counter } = nextGuestNumber(s.guestCounter, s.draft.branding.numberPrefix, new Date());
+            const prefix = s.draft.branding.numberPrefix;
+            const { number, counter } = nextGuestNumber(s.guestCounter, prefix, new Date(), isTakenNumber);
             const keep = s.draft;
             return {
               draft: {
                 ...fresh,
                 branding: keep.branding,
-                layout: keep.layout,
+                layout: { ...keep.layout, watermark: stampFor(keep.layout.watermark, false) },
                 totals: { ...fresh.totals, taxMode: keep.totals.taxMode, taxRate: keep.totals.taxRate },
                 details: { ...fresh.details, number, currency: keep.details.currency, locale: keep.details.locale, docTitle: keep.details.docTitle },
                 receivedBy: keepSignature
@@ -179,6 +218,7 @@ export const useReceiptStore = create<ReceiptState & ReceiptActions>()(
               guestCounter: counter,
               recentPayers: withPayerRecorded(s),
               verified: false,
+              historyLink: null,
             };
           }),
 
@@ -191,9 +231,12 @@ export const useReceiptStore = create<ReceiptState & ReceiptActions>()(
             recentPayers: [],
             rememberPayers: true,
             rememberSignature: false,
+            keepHistory: false,
+            historyLink: null,
           });
           // remove the saved copy rather than storing a blank one
           void useReceiptStore.persist.clearStorage();
+          void useHistoryStore.getState().erase();
         },
 
         saveItemToList: (itemId) =>
@@ -218,6 +261,38 @@ export const useReceiptStore = create<ReceiptState & ReceiptActions>()(
         setRememberPayers: (remember) =>
           set((s) => ({ rememberPayers: remember, recentPayers: remember ? s.recentPayers : [] })),
         setRememberSignature: (remember) => set({ rememberSignature: remember }),
+
+        updatePartial: (patch) => edit((d) => ({ ...d, partial: { ...d.partial, ...patch } })),
+        setPartialEnabled: (enabled) =>
+          edit((d) => ({
+            ...d,
+            partial: { ...d.partial, enabled },
+            layout: { ...d.layout, watermark: stampFor(d.layout.watermark, enabled) },
+          })),
+
+        setKeepHistory: (keep) => set((s) => ({ keepHistory: keep, historyLink: keep ? s.historyLink : null })),
+        setHistoryLink: (link) => set({ historyLink: link }),
+        openFromHistory: (draft, link) => set({ draft, historyLink: link, verified: true }),
+        startFrom: (draft) =>
+          set((s) => {
+            const prefix = s.draft.branding.numberPrefix;
+            const when = numberingDate(draft.details.date);
+            const { number, counter } = nextGuestNumber(s.guestCounter, prefix, when, isTakenNumber);
+            const sign = (signatory: Signatory): Signatory => (s.rememberSignature ? signatory : { ...signatory, image: null });
+            return {
+              draft: {
+                ...draft,
+                // today's business details, not the ones on the old receipt
+                branding: s.draft.branding,
+                details: { ...draft.details, number },
+                receivedBy: sign(draft.receivedBy),
+                approvedBy: draft.approvedBy ? sign(draft.approvedBy) : null,
+              },
+              guestCounter: counter,
+              verified: false,
+              historyLink: null,
+            };
+          }),
       };
     },
     {
@@ -232,6 +307,8 @@ export const useReceiptStore = create<ReceiptState & ReceiptActions>()(
         recentPayers: s.rememberPayers ? s.recentPayers : [],
         rememberPayers: s.rememberPayers,
         rememberSignature: s.rememberSignature,
+        keepHistory: s.keepHistory,
+        historyLink: s.historyLink,
       }),
       merge: (persisted, current) => ({ ...current, ...restoreSnapshot(persisted, current) }),
     },

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { PX_PER_MM } from "../../document/paper";
 import { ReceiptDocument } from "../../document/ReceiptDocument";
 import { buildView } from "../../document/view";
+import { isVoidMarkShown } from "../../history/record-to-history";
 import type { Signatory } from "../../model/types";
 import { useReceiptStore } from "../../store/use-receipt-store";
 import { DraggableSignature } from "./DraggableSignature";
@@ -22,7 +23,8 @@ const GUTTER_PX = 32;
  */
 export function PreviewPane({ showDraftMark }: Props) {
   const draft = useReceiptStore((s) => s.draft);
-  const view = useMemo(() => buildView(draft, showDraftMark), [draft, showDraftMark]);
+  const showVoidMark = useReceiptStore(isVoidMarkShown);
+  const view = useMemo(() => buildView(draft, showDraftMark, showVoidMark), [draft, showDraftMark, showVoidMark]);
 
   const frameRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);

@@ -1,0 +1,171 @@
+/* ---- receipt history (on-device) --------------------------------------------- */
+.topbar__history {
+  flex: none;
+}
+
+.hist {
+  width: min(720px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-paper);
+  overflow: auto;
+}
+.hist::backdrop {
+  background: rgb(32 53 46 / 0.45);
+}
+.hist > * {
+  margin-inline: clamp(14px, 3vw, 24px);
+}
+.hist > :last-child {
+  margin-bottom: clamp(14px, 3vw, 24px);
+}
+
+.hist__head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 14px clamp(14px, 3vw, 24px);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.hist__heading {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.hist__optin {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+/* Today / this month: the figures people open this for, so they lead. */
+.hist__totals {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.hist__total {
+  padding: clamp(8px, 2.5vw, 12px) clamp(10px, 3vw, 14px);
+  border-radius: var(--radius);
+  background: var(--brand);
+  color: #f8f7f3;
+}
+.hist__total dt {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+.hist__total dd {
+  font-family: var(--font-display);
+  font-size: clamp(15px, 4vw, 19px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.hist__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.hist__tools .field {
+  flex: 1 1 240px;
+}
+.hist__tools > .btn {
+  margin-bottom: 22px; /* lines up with the input, above its hint */
+}
+
+.hist__list {
+  margin-block: 0;
+  padding: 0;
+  list-style: none;
+}
+.hist__row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.hist__row--void .hist__title strong,
+.hist__row--void .hist__amount {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.hist__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.hist__meta {
+  color: var(--muted);
+  font-size: 13px;
+}
+.hist__amount {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.hist__actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.hist__actions .btn--link {
+  min-height: 32px; /* comfortable tap target without looking like a button row */
+}
+.btn--link.btn--danger {
+  background: transparent;
+  color: var(--danger);
+}
+.hist__void {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius);
+  background: var(--danger-soft);
+}
+.hist__foot {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.pill--ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.pill--warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.pill--danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+@media print {
+  .hist {
+    display: none;
+  }
+}

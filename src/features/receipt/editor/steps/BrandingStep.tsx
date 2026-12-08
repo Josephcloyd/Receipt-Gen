@@ -5,21 +5,14 @@ import { Section } from "@/components/ui/Section";
 import { Segmented } from "@/components/ui/Segmented";
 import { FONT_OPTIONS } from "../../document/fonts";
 import { PAPER } from "../../document/paper";
-import { FONT_IDS, PAPER_SIZES, type Watermark } from "../../model/types";
+import { WATERMARK_OPTIONS } from "../../model/defaults";
+import { FONT_IDS, PAPER_SIZES } from "../../model/types";
 import { useReceiptStore } from "../../store/use-receipt-store";
 import { ImageInput } from "../ImageInput";
 import { FooterTextEditor } from "../FooterTextEditor";
 
 const LOGO_KINDS = ["png", "jpeg", "svg", "webp"] as const;
 const BANNER_KINDS = ["png", "jpeg", "webp"] as const;
-
-const WATERMARK_OPTIONS: ReadonlyArray<{ value: Watermark; label: string }> = [
-  { value: "none", label: "None" },
-  { value: "logo", label: "Faded logo" },
-  { value: "paid", label: "PAID stamp" },
-  { value: "copy", label: "COPY" },
-  { value: "duplicate", label: "DUPLICATE" },
-];
 
 function HeaderSection() {
   const branding = useReceiptStore((s) => s.draft.branding);

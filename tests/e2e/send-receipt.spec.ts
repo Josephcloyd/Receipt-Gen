@@ -5,18 +5,23 @@ import { drawSignature, fillValidReceipt, goToStep } from "./helpers";
 
 const PDF_TIMEOUT_MS = 30_000;
 
+type SharedFile = { name: string; type: string; size: number; inTap: boolean };
+
 async function verifyReceipt(page: Page): Promise<void> {
   await goToStep(page, "Review & Export");
   await page.getByRole("checkbox", { name: /I have checked/ }).check();
 }
 
-async function downloadPdf(page: Page): Promise<{ name: string; bytes: Buffer }> {
+async function download(page: Page, format: "PDF" | "image"): Promise<{ name: string; bytes: Buffer }> {
+  await page.getByRole("radio", { name: format === "PDF" ? "PDF" : "Image" }).check();
   const downloadPromise = page.waitForEvent("download", { timeout: PDF_TIMEOUT_MS });
-  await page.getByRole("button", { name: "Download PDF" }).click();
-  const download = await downloadPromise;
-  const path = await download.path();
-  return { name: download.suggestedFilename(), bytes: await readFile(path) };
+  await page.getByRole("button", { name: `Download ${format}` }).click();
+  const file = await downloadPromise;
+  const path = await file.path();
+  return { name: file.suggestedFilename(), bytes: await readFile(path) };
 }
+
+const downloadPdf = (page: Page) => download(page, "PDF");
 
 const pageCount = (pdf: Buffer): number => (pdf.toString("latin1").match(/\/Type\s*\/Page(?!s)/g) ?? []).length;
 
@@ -82,25 +87,53 @@ test.describe("on a phone that can share files", () => {
     await expect(page.getByRole("button", { name: "Send to customer" })).toBeVisible();
   });
 
-  test("Send to customer hands the PDF to the share sheet", async ({ page }) => {
+  async function sharedFiles(page: Page, count: number): Promise<SharedFile[]> {
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { __shared: unknown[] }).__shared.length), {
+        timeout: PDF_TIMEOUT_MS,
+      })
+      .toBe(count);
+    return page.evaluate(() => (window as unknown as { __shared: SharedFile[] }).__shared);
+  }
+
+  test("Send to customer shares the receipt as an image by default, right after the tap", async ({ page }) => {
     await page.goto("/");
     await fillValidReceipt(page);
     await verifyReceipt(page);
 
     await page.getByRole("button", { name: "Send to customer" }).click();
 
-    await expect
-      .poll(() => page.evaluate(() => (window as unknown as { __shared: unknown[] }).__shared.length), {
-        timeout: PDF_TIMEOUT_MS,
-      })
-      .toBe(1);
-    const [file] = await page.evaluate(
-      () => (window as unknown as { __shared: { name: string; type: string; size: number; inTap: boolean }[] }).__shared,
-    );
+    const [file] = await sharedFiles(page, 1);
+    expect(file.inTap).toBe(true);
+    expect(file.type).toBe("image/jpeg");
+    expect(file.name).toMatch(/^Official Receipt [A-Z]{2}\d{3}\.jpg$/);
+    expect(file.size).toBeGreaterThan(30_000);
+    await expect(page.getByRole("status").filter({ hasText: "Sent." })).toBeVisible();
+  });
+
+  test("Send to customer can share a PDF instead", async ({ page }) => {
+    await page.goto("/");
+    await fillValidReceipt(page);
+    await verifyReceipt(page);
+
+    await page.getByRole("radio", { name: "PDF" }).check();
+    await page.getByRole("button", { name: "Send to customer" }).click();
+
+    const [file] = await sharedFiles(page, 1);
     expect(file.inTap).toBe(true);
     expect(file.type).toBe("application/pdf");
     expect(file.name).toMatch(/\.pdf$/);
-    expect(file.size).toBeGreaterThan(50_000);
-    await expect(page.getByRole("status").filter({ hasText: "Sent." })).toBeVisible();
   });
+});
+
+test("Download image saves a JPEG of the receipt", async ({ page }) => {
+  await page.goto("/");
+  await fillValidReceipt(page);
+  await verifyReceipt(page);
+
+  const image = await download(page, "image");
+
+  expect(image.name).toMatch(/^Official Receipt [A-Z]{2}\d{3}\.jpg$/);
+  // JPEG files start with FF D8 FF
+  expect([...image.bytes.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
 });

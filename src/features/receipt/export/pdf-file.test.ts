@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { PAPER, PX_PER_MM } from "../document/paper";
-import { MAX_CAPTURE_PIXELS, TARGET_SCALE, captureScale, pdfFileName, pdfPageSize } from "./pdf-file";
+import {
+  IMAGE_SCALE,
+  MAX_CAPTURE_PIXELS,
+  TARGET_SCALE,
+  captureScale,
+  exportFileNames,
+  pdfFileName,
+  pdfPageSize,
+} from "./pdf-file";
 
 describe("pdfFileName", () => {
   it("names the file after the document title and number", () => {
@@ -53,5 +61,28 @@ describe("captureScale", () => {
 
   it("handles an unmeasured page", () => {
     expect(captureScale(0, 0)).toBe(TARGET_SCALE);
+  });
+});
+
+describe("exportFileNames", () => {
+  it("gives a PDF one file name", () => {
+    expect(exportFileNames("Official Receipt", "JA001", "pdf", 3)).toEqual(["Official Receipt JA001.pdf"]);
+  });
+
+  it("gives a one-page image a plain name", () => {
+    expect(exportFileNames("Official Receipt", "JA001", "image", 1)).toEqual(["Official Receipt JA001.jpg"]);
+  });
+
+  it("numbers the images of a multi-page receipt", () => {
+    expect(exportFileNames("Official Receipt", "JA001", "image", 2)).toEqual([
+      "Official Receipt JA001 (1 of 2).jpg",
+      "Official Receipt JA001 (2 of 2).jpg",
+    ]);
+  });
+});
+
+describe("captureScale for chat images", () => {
+  it("uses the lighter image scale when asked", () => {
+    expect(captureScale(210 * PX_PER_MM, 297 * PX_PER_MM, IMAGE_SCALE)).toBe(IMAGE_SCALE);
   });
 });

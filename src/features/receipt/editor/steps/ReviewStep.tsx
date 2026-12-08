@@ -15,6 +15,8 @@ type IssuesProps = {
 };
 
 type Props = IssuesProps & {
+  /** The on-device history is still being read, so used receipt numbers are not known yet. */
+  isCheckingHistory: boolean;
   onPrint: () => void;
 };
 
@@ -101,6 +103,16 @@ function ReceiptSummary() {
           <dt>Total</dt>
           <dd>{money(totals.total)}</dd>
         </div>
+        {derived.balance && (
+          <>
+            <SummaryRow label="Full amount owed" value={money(derived.balance.totalDue)} />
+            <SummaryRow label="Paid before" value={money(derived.balance.previouslyPaid)} />
+            <SummaryRow
+              label="Still owed after this"
+              value={derived.balance.remaining === 0n ? "Fully paid" : money(derived.balance.remaining)}
+            />
+          </>
+        )}
       </dl>
       <p className="sum__words">{derived.amountWords}</p>
 
@@ -118,7 +130,7 @@ type PendingAction = "new" | "clear";
 
 function confirmText(action: PendingAction, keepsSignature: boolean): string {
   if (action === "clear") {
-    return "Erase everything this site stored in this browser: business details, logo, my items, recent payers and any remembered signature?";
+    return "Erase everything this site stored in this browser: business details, logo, my items, recent payers, receipt history and any remembered signature?";
   }
   const cleared = keepsSignature ? "Payer and items are cleared" : "Payer, items and signatures are cleared";
   return `Start the next receipt? ${cleared}; your business details and my items stay.`;
@@ -188,7 +200,7 @@ function NextPanel() {
   );
 }
 
-export function ReviewStep({ issues, onGoToStep, onPrint }: Props) {
+export function ReviewStep({ issues, isCheckingHistory, onGoToStep, onPrint }: Props) {
   const verified = useReceiptStore((s) => s.verified);
   const setVerified = useReceiptStore((s) => s.setVerified);
   const hasIssues = issues.length > 0;
@@ -207,7 +219,8 @@ export function ReviewStep({ issues, onGoToStep, onPrint }: Props) {
           />
         </div>
       )}
-      <ExportPanel isReady={verified && !hasIssues} onPrint={onPrint} />
+      {isCheckingHistory && <p className="field__hint">Checking your receipt history for used numbers…</p>}
+      <ExportPanel isReady={verified && !hasIssues && !isCheckingHistory} onPrint={onPrint} />
       <NextPanel />
     </>
   );

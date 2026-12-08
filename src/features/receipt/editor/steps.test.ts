@@ -10,7 +10,18 @@ describe("stepForIssue", () => {
     expect(STEPS[stepForIssue(field)].id).toBe("details");
   });
 
-  it.each(["items", "items.0.qty", "items.12.description", "discountValue", "taxRate", "withholdingRate", "total"])(
+  it.each([
+    "items",
+    "items.0.qty",
+    "items.12.description",
+    "discountValue",
+    "taxRate",
+    "withholdingRate",
+    "total",
+    "partial.totalDue",
+    "partial.previouslyPaid",
+    "watermark",
+  ])(
     "sends %s to Items & Totals",
     (field) => {
       expect(STEPS[stepForIssue(field)].id).toBe("items");

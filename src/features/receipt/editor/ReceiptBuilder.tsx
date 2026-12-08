@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { HistoryDialog, type LoadedKind } from "../history/HistoryDialog";
+import { clashIssue } from "../history/model";
+import { recordToHistory } from "../history/record-to-history";
+import { useHistoryStore } from "../history/use-history-store";
 import { findIssues } from "../model/derive";
 import { useReceiptStore } from "../store/use-receipt-store";
 import { ComplianceNotice } from "./ComplianceNotice";
@@ -27,6 +31,13 @@ function afterFrames(count: number, run: () => void): void {
 
 /** Where returning visitors (business already set up) start. */
 const DETAILS_STEP = STEPS.findIndex((step) => step.id === "details");
+
+/** Where a receipt taken from history lands: re-sent ones on Review, new ones where they need filling in. */
+const STEP_AFTER_LOAD: Readonly<Record<LoadedKind, number>> = {
+  opened: STEPS.findIndex((step) => step.id === "review"),
+  started: DETAILS_STEP,
+  "next-payment": STEPS.findIndex((step) => step.id === "items"),
+};
 
 const prefersReducedMotion = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -75,13 +86,35 @@ export function ReceiptBuilder() {
     if (businessName !== "") setStep(DETAILS_STEP);
   }
 
-  // Remember the payer whenever the receipt is printed or saved as PDF (button or Ctrl+P).
-  useEffect(() => {
-    window.addEventListener("beforeprint", recordPayer);
-    return () => window.removeEventListener("beforeprint", recordPayer);
-  }, [recordPayer]);
+  const keepHistory = useReceiptStore((s) => s.keepHistory);
+  const historyLink = useReceiptStore((s) => s.historyLink);
+  const historyRecords = useHistoryStore((s) => s.records);
+  const historyStatus = useHistoryStore((s) => s.status);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const historyButtonRef = useRef<HTMLButtonElement>(null);
+  // Until the history is read, used numbers are unknown: nothing may be issued yet.
+  const isCheckingHistory = keepHistory && (historyStatus === "idle" || historyStatus === "loading");
 
-  const issues = useMemo(() => findIssues(draft), [draft]);
+  useEffect(() => {
+    if (hydrated && keepHistory) void useHistoryStore.getState().load();
+  }, [hydrated, keepHistory]);
+
+  const issues = useMemo(() => {
+    const clash = clashIssue(historyRecords, draft, historyLink);
+    return clash ? [...findIssues(draft), clash] : findIssues(draft);
+  }, [draft, historyRecords, historyLink]);
+  const isReady = verified && issues.length === 0 && !isCheckingHistory;
+
+  // Printing (button or Ctrl+P) remembers the payer, and a finished receipt goes into history.
+  useEffect(() => {
+    const onPrint = (): void => {
+      recordPayer();
+      if (isReady) void recordToHistory(draft);
+    };
+    window.addEventListener("beforeprint", onPrint);
+    return () => window.removeEventListener("beforeprint", onPrint);
+  }, [recordPayer, isReady, draft]);
+
   const issueCounts = useMemo(
     () => STEPS.map((_, index) => issues.filter((issue) => stepForIssue(issue.field) === index).length),
     [issues],
@@ -94,6 +127,16 @@ export function ReceiptBuilder() {
       headingRef.current?.focus({ preventScroll: true });
       headingRef.current?.scrollIntoView({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" });
     });
+  }
+
+  function closeHistory(): void {
+    setIsHistoryOpen(false);
+    requestAnimationFrame(() => historyButtonRef.current?.focus());
+  }
+
+  function handleHistoryLoaded(kind: LoadedKind): void {
+    setIsHistoryOpen(false);
+    goTo(STEP_AFTER_LOAD[kind]);
   }
 
   function printReceipt(): void {
@@ -115,7 +158,13 @@ export function ReceiptBuilder() {
     <DetailsStep key="details" />,
     <ItemsStep key="items" />,
     <SignatureStep key="signature" />,
-    <ReviewStep key="review" issues={issues} onGoToStep={goTo} onPrint={printReceipt} />,
+    <ReviewStep
+      key="review"
+      issues={issues}
+      isCheckingHistory={isCheckingHistory}
+      onGoToStep={goTo}
+      onPrint={printReceipt}
+    />,
   ][step];
 
   return (
@@ -130,7 +179,18 @@ export function ReceiptBuilder() {
             <p className="topbar__sub">Free. Nothing you type leaves this browser.</p>
           </div>
         </div>
+        {hydrated && (
+          <button
+            ref={historyButtonRef}
+            type="button"
+            className="btn btn--ghost topbar__history"
+            onClick={() => setIsHistoryOpen(true)}
+          >
+            History
+          </button>
+        )}
       </header>
+      {hydrated && isHistoryOpen && <HistoryDialog onClose={closeHistory} onLoaded={handleHistoryLoaded} />}
 
       <Stepper current={step} issueCounts={issueCounts} onSelect={goTo} />
 
@@ -155,7 +215,7 @@ export function ReceiptBuilder() {
           {hydrated ? stepContent : <p className="field__hint">Loading your saved details…</p>}
           <StepNav step={step} onGo={goTo} />
         </main>
-        <div className="preview-col">{hydrated && <PreviewPane showDraftMark={!verified || issues.length > 0} />}</div>
+        <div className="preview-col">{hydrated && <PreviewPane showDraftMark={!isReady} />}</div>
       </div>
 
       <div className="viewswitch no-print" role="group" aria-label="Show">

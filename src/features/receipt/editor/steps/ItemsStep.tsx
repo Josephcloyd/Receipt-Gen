@@ -7,6 +7,8 @@ import { Segmented } from "@/components/ui/Segmented";
 import type { TaxMode } from "@/lib/money/totals";
 import { deriveReceipt } from "../../model/derive";
 import { isItemSaved } from "../../model/device-lists";
+import { decimalInput } from "../items/decimal-input";
+import { PartialPaymentSection } from "../items/PartialPaymentSection";
 import { SavedItemsSection } from "../items/SavedItemsSection";
 import type { LineItem } from "../../model/types";
 import { useReceiptStore } from "../../store/use-receipt-store";
@@ -18,9 +20,6 @@ const TAX_OPTIONS: ReadonlyArray<{ value: TaxMode; label: string }> = [
   { value: "vat_exempt", label: "VAT-exempt" },
   { value: "zero_rated", label: "Zero-rated" },
 ];
-
-/** Keeps only digits and one dot, so amounts stay parseable. */
-const decimalInput = (value: string): string => value.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1");
 
 type ItemRowProps = {
   item: LineItem;
@@ -171,6 +170,8 @@ export function ItemsStep() {
         </dl>
         <p className="sum__words">{derived.amountWords}</p>
       </Section>
+
+      <PartialPaymentSection derived={derived} />
     </>
   );
 }

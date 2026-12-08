@@ -3,6 +3,7 @@ import { parseDecimal } from "@/lib/money/decimal";
 import { computeTotals, MONEY_SCALE, QTY_SCALE, RATE_SCALE, type Totals } from "@/lib/money/totals";
 import { isValidReceiptNumber } from "@/lib/numbering/receipt-number";
 import { amountInWords } from "@/lib/words/amount-in-words";
+import { balanceIssues, computeBalance, type Balance } from "./balance";
 import type { LineItem, ReceiptDraft } from "./types";
 
 const MAX_QTY = 1_000_000n * 1000n; // qty is parsed in thousandths
@@ -24,6 +25,8 @@ export interface DerivedReceipt {
   readonly dateText: string;
   readonly timeText: string;
   readonly money: (minor: bigint) => string;
+  /** Present when this receipt is one payment towards a larger amount. */
+  readonly balance: Balance | null;
 }
 
 export interface Issue {
@@ -85,6 +88,7 @@ export function deriveReceipt(draft: ReceiptDraft): DerivedReceipt {
       ? new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(new Date(`2000-01-01T${draft.details.time}`))
       : "",
     money,
+    balance: computeBalance(draft.partial, totals.total),
   };
 }
 
@@ -150,8 +154,13 @@ export function findIssues(draft: ReceiptDraft): readonly Issue[] {
   const amountIssues = [...items.flatMap(itemIssues), ...rateIssues(draft)];
   issues.push(...amountIssues);
 
-  if (amountIssues.length === 0 && safeTotals(draft).total <= 0n) {
+  if (amountIssues.length > 0) return issues;
+  const { total } = safeTotals(draft);
+  if (total <= 0n) {
     issues.push({ field: "total", message: "The total must be more than zero." });
+    return issues;
   }
+  const money = (minor: bigint): string => formatMoney(minor, details.currency, details.locale);
+  issues.push(...balanceIssues(draft.partial, total, draft.layout.watermark, money));
   return issues;
 }

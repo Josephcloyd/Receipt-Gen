@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useHistoryStore } from "../history/use-history-store";
 import { moveInArray, useReceiptStore } from "./use-receipt-store";
 
 const store = () => useReceiptStore.getState();
+const saved = (): string => window.localStorage.getItem("urg-guest-receipt") ?? "";
 const SIGNATURE = { dataUrl: "data:image/png;base64,AAA", width: 10, height: 5 };
 
 /** Storage writes are debounced; jump past the delay before reading localStorage. */
@@ -110,7 +112,6 @@ describe("receipt store", () => {
 });
 
 describe("device lists and opt-ins", () => {
-  const saved = (): string => window.localStorage.getItem("urg-guest-receipt") ?? "";
 
   it("saves a line to the price list and adds it back into a new receipt", () => {
     const row = store().draft.items[0];
@@ -177,5 +178,90 @@ describe("device lists and opt-ins", () => {
     expect(store().savedItems).toEqual([]);
     expect(store().rememberSignature).toBe(false);
     expect(store().rememberPayers).toBe(true);
+  });
+});
+
+describe("partial payments", () => {
+  it("switching on uses the PARTIAL stamp in place of PAID or none", () => {
+    store().updateLayout({ watermark: "paid" });
+    store().setPartialEnabled(true);
+    expect(store().draft.partial.enabled).toBe(true);
+    expect(store().draft.layout.watermark).toBe("partial");
+    store().updatePartial({ totalDue: "20000" });
+    expect(store().draft.partial.totalDue).toBe("20000");
+  });
+
+  it("switching off removes the PARTIAL stamp but keeps other stamps", () => {
+    store().setPartialEnabled(true);
+    store().setPartialEnabled(false);
+    expect(store().draft.layout.watermark).toBe("none");
+    store().updateLayout({ watermark: "copy" });
+    store().setPartialEnabled(true);
+    expect(store().draft.layout.watermark).toBe("copy");
+  });
+
+  it("a new receipt is not a partial payment", () => {
+    store().setPartialEnabled(true);
+    store().startNewReceipt();
+    expect(store().draft.partial.enabled).toBe(false);
+    expect(store().draft.layout.watermark).toBe("none");
+  });
+});
+
+describe("receipt history link", () => {
+  const issuedRecord = (number: string) => {
+    const draft = { ...store().draft, details: { ...store().draft.details, number } };
+    return { id: `rec-${number}`, number, issuedAt: "2026-03-01T00:00:00.000Z", updatedAt: "2026-03-01T00:00:00.000Z", status: "issued" as const, voidReason: "", voidedAt: "", draft };
+  };
+
+  afterEach(() => {
+    useHistoryStore.setState({ records: [] });
+  });
+
+  it("'Use next number' skips numbers already in the history", () => {
+    useHistoryStore.setState({ records: [issuedRecord("MR001"), issuedRecord("MR002")] });
+    store().updateDetails({ date: "2026-03-05" });
+    store().assignNextNumber();
+    expect(store().draft.details.number).toBe("MR003");
+  });
+
+  it("opening a receipt from history shows it as checked and linked", () => {
+    const record = issuedRecord("MR001");
+    store().openFromHistory(record.draft, { id: record.id, number: "MR001", isVoid: false });
+    expect(store().verified).toBe(true);
+    expect(store().historyLink).toEqual({ id: record.id, number: "MR001", isVoid: false });
+    expect(store().draft.details.number).toBe("MR001");
+  });
+
+  it("starting from a history receipt gives it the next free number, unchecked and unlinked", () => {
+    useHistoryStore.setState({ records: [issuedRecord("MR001")] });
+    store().setHistoryLink({ id: "rec-MR001", number: "MR001", isVoid: false });
+    const base = store().draft;
+    store().startFrom({ ...base, details: { ...base.details, number: "", date: "2026-03-09" }, receivedBy: { ...base.receivedBy, image: SIGNATURE } });
+    expect(store().draft.details.number).toBe("MR002");
+    expect(store().verified).toBe(false);
+    expect(store().historyLink).toBeNull();
+    expect(store().draft.receivedBy.image).toBeNull();
+  });
+
+  it("remembers the history opt-in and link between visits", () => {
+    store().setKeepHistory(true);
+    store().setHistoryLink({ id: "rec-1", number: "MR001", isVoid: false });
+    vi.advanceTimersByTime(SAVE_DELAY_MS);
+    expect(saved()).toContain('"keepHistory":true');
+    expect(saved()).toContain('"historyLink":{"id":"rec-1"');
+  });
+
+  it("a new receipt is no longer linked to the history record", () => {
+    store().setHistoryLink({ id: "rec-1", number: "MR001", isVoid: false });
+    store().startNewReceipt();
+    expect(store().historyLink).toBeNull();
+  });
+
+  it("clearAll switches history off", () => {
+    store().setKeepHistory(true);
+    store().clearAll();
+    expect(store().keepHistory).toBe(false);
+    expect(store().historyLink).toBeNull();
   });
 });

@@ -20,6 +20,9 @@ const FIELD_STEP: Readonly<Record<string, StepId>> = {
   taxRate: "items",
   withholdingRate: "items",
   total: "items",
+  partial: "items",
+  // The only stamp issues come from partial payments, which are set up (with their stamp) on that step.
+  watermark: "items",
 };
 
 /** The wizard step where an issue from `findIssues` can be fixed. */
