@@ -580,7 +580,8 @@ body {
 .btn:active:not(:disabled) {
   transform: translateY(1px);
 }
-.btn:disabled {
+.btn:disabled,
+.btn[aria-disabled="true"] {
   opacity: 0.45;
   cursor: not-allowed;
 }
@@ -1107,6 +1108,14 @@ body {
   }
 }
 
+/* ---- PDF export: off-screen copy of the pages, only while a PDF is made ----- */
+.pdf-stage {
+  position: fixed;
+  top: 0;
+  left: -100000px;
+  pointer-events: none;
+}
+
 /* ---- print: only the receipt pages, at true size ---------------------------- */
 @media print {
   html,
@@ -1114,6 +1123,7 @@ body {
     background: #fff !important;
   }
   .no-print,
+  .pdf-stage,
   .viewswitch,
   .stepper,
   .topbar,

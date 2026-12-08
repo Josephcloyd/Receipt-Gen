@@ -7,6 +7,7 @@ import { deriveReceipt, type Issue } from "../../model/derive";
 import { describePayment } from "../../model/payment";
 import { useReceiptStore } from "../../store/use-receipt-store";
 import { STEPS, stepForIssue } from "../steps";
+import { ExportPanel } from "./ExportPanel";
 
 type IssuesProps = {
   issues: readonly Issue[];
@@ -109,29 +110,6 @@ function ReceiptSummary() {
           print and sign by hand.
         </p>
       )}
-    </Section>
-  );
-}
-
-function ExportPanel({ isReady, onPrint }: { isReady: boolean; onPrint: () => void }) {
-  return (
-    <Section
-      title="Print or save"
-      description={
-        isReady
-          ? "Your receipt is ready."
-          : "Not verified yet: anything you print now carries a DRAFT watermark."
-      }
-    >
-      <div className="row">
-        <button type="button" className={`btn ${isReady ? "btn--primary" : "btn--secondary"}`} onClick={onPrint}>
-          Print / Save as PDF
-        </button>
-      </div>
-      <p className="field__hint">
-        To get a PDF, choose “Save as PDF” as the printer. Set margins to “None” and turn off headers and footers for an
-        exact copy.
-      </p>
     </Section>
   );
 }
