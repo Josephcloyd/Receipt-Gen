@@ -138,14 +138,18 @@ function ExportPanel({ isReady, onPrint }: { isReady: boolean; onPrint: () => vo
 
 type PendingAction = "new" | "clear";
 
-const CONFIRM_TEXT: Readonly<Record<PendingAction, string>> = {
-  new: "Start the next receipt? Payer, items and signatures are cleared; your business details stay.",
-  clear: "Erase everything this site stored in this browser, including your business details and logo?",
-};
+function confirmText(action: PendingAction, keepsSignature: boolean): string {
+  if (action === "clear") {
+    return "Erase everything this site stored in this browser: business details, logo, my items, recent payers and any remembered signature?";
+  }
+  const cleared = keepsSignature ? "Payer and items are cleared" : "Payer, items and signatures are cleared";
+  return `Start the next receipt? ${cleared}; your business details and my items stay.`;
+}
 
 function NextPanel() {
   const startNewReceipt = useReceiptStore((s) => s.startNewReceipt);
   const clearAll = useReceiptStore((s) => s.clearAll);
+  const rememberSignature = useReceiptStore((s) => s.rememberSignature);
   const [pending, setPending] = useState<PendingAction | null>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const newRef = useRef<HTMLButtonElement>(null);
@@ -177,7 +181,7 @@ function NextPanel() {
     <Section title="Next" description="Your business details stay only in this browser so the next receipt is quicker.">
       {pending ? (
         <div className="confirm" role="alertdialog" aria-label="Please confirm" aria-describedby={textId}>
-          <p id={textId}>{CONFIRM_TEXT[pending]}</p>
+          <p id={textId}>{confirmText(pending, rememberSignature)}</p>
           <div className="row">
             <button
               ref={confirmRef}

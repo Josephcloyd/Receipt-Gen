@@ -25,6 +25,9 @@ function afterFrames(count: number, run: () => void): void {
   else requestAnimationFrame(() => afterFrames(count - 1, run));
 }
 
+/** Where returning visitors (business already set up) start. */
+const DETAILS_STEP = STEPS.findIndex((step) => step.id === "details");
+
 const prefersReducedMotion = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const subscribeHydration = (onChange: () => void): (() => void) => useReceiptStore.persist.onFinishHydration(onChange);
@@ -62,6 +65,21 @@ export function ReceiptBuilder() {
   const [step, setStep] = useState(0);
   const [mobileView, setMobileView] = useState<MobileView>("edit");
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const recordPayer = useReceiptStore((s) => s.recordPayer);
+  const businessName = draft.branding.businessName.trim();
+
+  // Once saved details are loaded, a returning visitor skips setup and starts on the receipt.
+  const [hasPickedStart, setHasPickedStart] = useState(false);
+  if (hydrated && !hasPickedStart) {
+    setHasPickedStart(true);
+    if (businessName !== "") setStep(DETAILS_STEP);
+  }
+
+  // Remember the payer whenever the receipt is printed or saved as PDF (button or Ctrl+P).
+  useEffect(() => {
+    window.addEventListener("beforeprint", recordPayer);
+    return () => window.removeEventListener("beforeprint", recordPayer);
+  }, [recordPayer]);
 
   const issues = useMemo(() => findIssues(draft), [draft]);
   const issueCounts = useMemo(
@@ -124,6 +142,16 @@ export function ReceiptBuilder() {
             </span>
             {STEPS[step].label}
           </h2>
+          {hydrated && step !== 0 && businessName !== "" && (
+            <div className="bizcard">
+              <span>
+                Issuing as <strong>{businessName}</strong>
+              </span>
+              <button type="button" className="btn btn--link" onClick={() => goTo(0)}>
+                Edit business details
+              </button>
+            </div>
+          )}
           {hydrated ? stepContent : <p className="field__hint">Loading your saved details…</p>}
           <StepNav step={step} onGo={goTo} />
         </main>

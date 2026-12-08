@@ -4,6 +4,7 @@ import type { ImageAsset } from "@/lib/image/types";
 import { DISCOUNT_TYPES, TAX_MODES } from "@/lib/money/totals";
 import type { GuestCounter } from "@/lib/numbering/receipt-number";
 import { DEFAULT_SIGNATORY, newLineItem } from "../model/defaults";
+import { MAX_RECENT_PAYERS, MAX_SAVED_ITEMS, type SavedItem, type SavedPayer } from "../model/device-lists";
 import { clampPlacement } from "../model/placement";
 import {
   FONT_IDS,
@@ -20,10 +21,14 @@ import {
 } from "../model/types";
 import { newId } from "./ids";
 
-/** What is kept in this browser between visits (never signatures). */
+/** What is kept in this browser between visits. Signatures only if the user opted in. */
 export interface PersistedSnapshot {
   readonly draft: ReceiptDraft;
   readonly guestCounter: GuestCounter | null;
+  readonly savedItems: readonly SavedItem[];
+  readonly recentPayers: readonly SavedPayer[];
+  readonly rememberPayers: boolean;
+  readonly rememberSignature: boolean;
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -97,13 +102,13 @@ function restoreItems(base: readonly LineItem[], raw: unknown): readonly LineIte
   });
 }
 
-/** Signatures are never restored: the image is always dropped. */
-function restoreSignatory(base: Signatory, raw: unknown): Signatory {
+/** The signature image comes back only when the user chose to remember it on this device. */
+function restoreSignatory(base: Signatory, raw: unknown, keepImage: boolean): Signatory {
   const merged = mergeShape(base, raw);
-  return { ...merged, image: null, placement: clampPlacement(merged.placement) };
+  return { ...merged, image: keepImage ? merged.image : null, placement: clampPlacement(merged.placement) };
 }
 
-function restoreDraft(base: ReceiptDraft, raw: unknown): ReceiptDraft {
+function restoreDraft(base: ReceiptDraft, raw: unknown, keepSignatures: boolean): ReceiptDraft {
   const p = isRecord(raw) ? raw : {};
   const details = mergeShape(base.details, p.details);
   const totals = mergeShape(base.totals, p.totals);
@@ -122,9 +127,9 @@ function restoreDraft(base: ReceiptDraft, raw: unknown): ReceiptDraft {
       taxMode: oneOf(totals.taxMode, TAX_MODES, base.totals.taxMode),
       discountType: oneOf(totals.discountType, DISCOUNT_TYPES, base.totals.discountType),
     },
-    receivedBy: restoreSignatory(base.receivedBy, p.receivedBy),
+    receivedBy: restoreSignatory(base.receivedBy, p.receivedBy, keepSignatures),
     approvedBy: isRecord(p.approvedBy)
-      ? restoreSignatory({ ...DEFAULT_SIGNATORY, roleLabel: "Approved by" }, p.approvedBy)
+      ? restoreSignatory({ ...DEFAULT_SIGNATORY, roleLabel: "Approved by" }, p.approvedBy, keepSignatures)
       : null,
     layout: {
       ...layout,
@@ -143,13 +148,41 @@ function restoreCounter(raw: unknown): GuestCounter | null {
   return isInt(year, 2000, 2999) && isInt(month, 1, 12) && isInt(seq, 0, 1_000_000_000) ? { year, month, seq } : null;
 }
 
+function restoreSavedItems(raw: unknown): readonly SavedItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(isRecord)
+    .map((item) => mergeShape<SavedItem>({ id: "", description: "", unitPrice: "" }, item))
+    .filter((item) => item.description.trim() !== "")
+    .map((item) => (item.id === "" ? { ...item, id: newId() } : item))
+    .slice(0, MAX_SAVED_ITEMS);
+}
+
+function restoreRecentPayers(raw: unknown): readonly SavedPayer[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(isRecord)
+    .map((payer) => mergeShape<SavedPayer>({ name: "", address: "", tin: "" }, payer))
+    .filter((payer) => payer.name.trim() !== "")
+    .slice(0, MAX_RECENT_PAYERS);
+}
+
 /**
  * Saved data is untrusted (old versions, other tabs, hand edits): every field
  * is checked against the current shape, and anything invalid gets the default.
  */
 export function restoreSnapshot(raw: unknown, fallback: PersistedSnapshot): PersistedSnapshot {
   const p = isRecord(raw) ? raw : {};
-  return { draft: restoreDraft(fallback.draft, p.draft), guestCounter: restoreCounter(p.guestCounter) };
+  const rememberSignature = p.rememberSignature === true;
+  const rememberPayers = typeof p.rememberPayers === "boolean" ? p.rememberPayers : fallback.rememberPayers;
+  return {
+    draft: restoreDraft(fallback.draft, p.draft, rememberSignature),
+    guestCounter: restoreCounter(p.guestCounter),
+    savedItems: restoreSavedItems(p.savedItems),
+    recentPayers: rememberPayers ? restoreRecentPayers(p.recentPayers) : [],
+    rememberPayers,
+    rememberSignature,
+  };
 }
 
 /**

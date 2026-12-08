@@ -107,13 +107,23 @@ export function SignatureStep() {
   const receivedBy = useReceiptStore((s) => s.draft.receivedBy);
   const approvedBy = useReceiptStore((s) => s.draft.approvedBy);
   const setApprovedByEnabled = useReceiptStore((s) => s.setApprovedByEnabled);
+  const rememberSignature = useReceiptStore((s) => s.rememberSignature);
+  const setRememberSignature = useReceiptStore((s) => s.setRememberSignature);
 
   return (
     <>
-      <p className="notice notice--quiet">
-        Your signature only goes onto this receipt. It is never uploaded or saved, not even on this device, so you will
-        sign again for your next receipt.
-      </p>
+      <div className="notice notice--quiet">
+        <Checkbox
+          label="Remember my signature on this device"
+          hint={
+            rememberSignature
+              ? "Your signature is kept only in this browser so your next receipt is already signed. It is never sent to us. Untick to delete it."
+              : "Off: your signature goes onto this receipt only and is never saved, so you sign again next time. It is never sent to us either way."
+          }
+          checked={rememberSignature}
+          onChange={setRememberSignature}
+        />
+      </div>
       <Section title={receivedBy.roleLabel || "Received by"} description="The person who received the payment.">
         <SignatoryEditor key="receivedBy" role="receivedBy" signatory={receivedBy} />
       </Section>

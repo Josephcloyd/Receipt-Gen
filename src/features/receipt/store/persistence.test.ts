@@ -5,7 +5,14 @@ import { createDebouncedStorage, restoreSnapshot, type PersistedSnapshot } from 
 
 let n = 0;
 const ids = (): string => `id-${(n += 1)}`;
-const fallback = (): PersistedSnapshot => ({ draft: createDefaultDraft(ids), guestCounter: null });
+const fallback = (): PersistedSnapshot => ({
+  draft: createDefaultDraft(ids),
+  guestCounter: null,
+  savedItems: [],
+  recentPayers: [],
+  rememberPayers: true,
+  rememberSignature: false,
+});
 
 describe("restoreSnapshot", () => {
   it("keeps valid saved values", () => {
@@ -45,16 +52,42 @@ describe("restoreSnapshot", () => {
     expect(restoreSnapshot({ draft: { branding: { logo: good } } }, fallback()).draft.branding.logo).toEqual(good);
   });
 
-  it("never restores signatures", () => {
+  it("does not restore signatures unless the user chose to remember them", () => {
     const image = { dataUrl: "data:image/png;base64,AAAA", width: 10, height: 10 };
+    const draft = { receivedBy: { name: "Maria", image }, approvedBy: { name: "Jo", image } };
+
+    const notOptedIn = restoreSnapshot({ draft }, fallback());
+    expect(notOptedIn.draft.receivedBy.name).toBe("Maria");
+    expect(notOptedIn.draft.receivedBy.image).toBeNull();
+    expect(notOptedIn.draft.approvedBy?.image).toBeNull();
+    expect(notOptedIn.rememberSignature).toBe(false);
+
+    const optedIn = restoreSnapshot({ draft, rememberSignature: true }, fallback());
+    expect(optedIn.draft.receivedBy.image).toEqual(image);
+    expect(optedIn.draft.approvedBy?.image).toEqual(image);
+  });
+
+  it("restores saved items and recent payers, dropping malformed entries", () => {
     const restored = restoreSnapshot(
-      { draft: { receivedBy: { name: "Maria", image }, approvedBy: { name: "Jo", image } } },
+      {
+        savedItems: [{ id: "a", description: "Sticker", unitPrice: "15" }, { description: "" }, "x", { description: "Ink", unitPrice: 3 }],
+        recentPayers: [{ name: "Juan", address: "Cebu", tin: "" }, { name: 5 }, null],
+      },
       fallback(),
     );
-    expect(restored.draft.receivedBy.name).toBe("Maria");
-    expect(restored.draft.receivedBy.image).toBeNull();
-    expect(restored.draft.approvedBy?.name).toBe("Jo");
-    expect(restored.draft.approvedBy?.image).toBeNull();
+    expect(restored.savedItems.map((i) => [i.description, i.unitPrice])).toEqual([
+      ["Sticker", "15"],
+      ["Ink", ""],
+    ]);
+    expect(restored.savedItems[1].id).not.toBe("");
+    expect(restored.recentPayers).toEqual([{ name: "Juan", address: "Cebu", tin: "" }]);
+    expect(restored.rememberPayers).toBe(true);
+  });
+
+  it("ignores stored payers when remembering payers is switched off", () => {
+    const restored = restoreSnapshot({ rememberPayers: false, recentPayers: [{ name: "Juan", address: "", tin: "" }] }, fallback());
+    expect(restored.rememberPayers).toBe(false);
+    expect(restored.recentPayers).toEqual([]);
   });
 
   it("drops malformed items and keeps label overrides that are text", () => {

@@ -1,39 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-
-async function showEditor(page: Page): Promise<void> {
-  const editToggle = page.getByRole("button", { name: "Edit", exact: true });
-  if (await editToggle.isVisible()) await editToggle.click();
-}
-
-async function showPreview(page: Page): Promise<void> {
-  const previewToggle = page.getByRole("button", { name: "Preview", exact: true });
-  if (await previewToggle.isVisible()) await previewToggle.click();
-}
-
-async function goToStep(page: Page, label: string): Promise<void> {
-  // the accessible name may carry an issue badge, e.g. "Details 2 issues"
-  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  await page
-    .getByRole("navigation", { name: "Receipt steps" })
-    .getByRole("button", { name: new RegExp(`^${escaped}(\\s+\\d+\\s+issues?)?$`) })
-    .click();
-  await showEditor(page);
-  await expect(page.getByRole("heading", { level: 2, name: new RegExp(label) })).toBeVisible();
-}
-
-async function fillValidReceipt(page: Page): Promise<void> {
-  await page.getByLabel("Business name").fill("Dalisay Printing Services");
-  await goToStep(page, "Details");
-  await page.getByLabel("Payer name").fill("Juan Dela Cruz");
-  await page.getByRole("button", { name: "Use next number" }).click();
-  await goToStep(page, "Items & Totals");
-  await page.getByLabel("Description").first().fill("Tarpaulin printing 3x6 ft");
-  await page.getByLabel("Qty").first().fill("2");
-  await page.getByLabel("Unit price").first().fill("750.25");
-}
-
-/** The pages actually shown (excludes the hidden measurement layer). */
-const visiblePages = (page: Page) => page.locator(".preview .rcpt-document > .rcpt-page");
+import { expect, test } from "@playwright/test";
+import { drawSignature, fillValidReceipt, goToStep, showEditor, showPreview, visiblePages } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
@@ -97,18 +63,12 @@ test("a short receipt fits on one page; many items spill onto numbered pages", a
 test("business details survive a reload but the drawn signature does not", async ({ page }) => {
   await fillValidReceipt(page);
   await goToStep(page, "Signature");
-  const pad = page.locator("canvas.sigpad");
-  await pad.scrollIntoViewIfNeeded();
-  const box = await pad.boundingBox();
-  if (!box) throw new Error("signature pad not visible");
-  await page.mouse.move(box.x + 30, box.y + 110);
-  await page.mouse.down();
-  for (let i = 0; i <= 20; i += 1) await page.mouse.move(box.x + 30 + i * 9, box.y + 110 - Math.sin(i / 3) * 30);
-  await page.mouse.up();
-  await expect(page.getByRole("img", { name: /Current signature/ })).toBeVisible();
+  await drawSignature(page);
 
   await page.reload();
-  await expect(page.getByLabel("Business name")).toHaveValue("Dalisay Printing Services");
+  // a returning visitor starts on Details, with their business shown
+  await expect(page.getByRole("heading", { level: 2, name: /Details/ })).toBeVisible();
+  await expect(page.getByText("Issuing as")).toContainText("Dalisay Printing Services");
   await goToStep(page, "Signature");
   await expect(page.getByRole("img", { name: /Current signature/ })).toHaveCount(0);
 });

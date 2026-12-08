@@ -1,9 +1,10 @@
 "use client";
 
-import { SelectField, TextAreaField, TextField } from "@/components/ui/Field";
+import { Checkbox, SelectField, TextAreaField, TextField } from "@/components/ui/Field";
 import { Section } from "@/components/ui/Section";
 import { CURRENCIES } from "@/lib/currency/currencies";
 import { DOC_TITLE_PRESETS, PAYMENT_METHOD_LABELS } from "../../model/defaults";
+import { matchPayers } from "../../model/device-lists";
 import { PAYMENT_FIELDS, PAYMENT_FIELD_LABELS } from "../../model/payment";
 import { PAYMENT_METHODS } from "../../model/types";
 import { useReceiptStore } from "../../store/use-receipt-store";
@@ -68,9 +69,48 @@ function DocumentSection() {
   );
 }
 
+function RecentPayers({ query }: { query: string }) {
+  const recentPayers = useReceiptStore((s) => s.recentPayers);
+  const applyPayer = useReceiptStore((s) => s.applyPayer);
+  const forgetPayer = useReceiptStore((s) => s.forgetPayer);
+  const matches = matchPayers(recentPayers, query);
+  if (matches.length === 0) return null;
+
+  return (
+    <div className="suggest">
+      <span className="field__hint">{query.trim() ? "Matching payers" : "Recent payers"}</span>
+      <ul className="chips" aria-label="Recent payers">
+        {matches.map((payer) => (
+          <li key={payer.name} className="chip">
+            <button
+              type="button"
+              className="chip__btn"
+              onClick={() => applyPayer(payer)}
+              aria-label={`Use ${payer.name}${payer.address ? `, ${payer.address}` : ""}`}
+            >
+              <span className="chip__text">{payer.name}</span>
+              {payer.address && <span className="chip__price">{payer.address.split("\n")[0]}</span>}
+            </button>
+            <button
+              type="button"
+              className="chip__forget"
+              onClick={() => forgetPayer(payer.name)}
+              aria-label={`Forget ${payer.name}`}
+            >
+              ✕
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function PayerSection() {
   const details = useReceiptStore((s) => s.draft.details);
   const update = useReceiptStore((s) => s.updateDetails);
+  const rememberPayers = useReceiptStore((s) => s.rememberPayers);
+  const setRememberPayers = useReceiptStore((s) => s.setRememberPayers);
 
   return (
     <Section title="Received from">
@@ -80,10 +120,17 @@ function PayerSection() {
         value={details.payerName}
         onChange={(payerName) => update({ payerName })}
         maxLength={200}
-        autoComplete="name"
+        autoComplete="off"
       />
+      {rememberPayers && <RecentPayers query={details.payerName} />}
       <TextAreaField label="Address" rows={2} value={details.payerAddress} onChange={(payerAddress) => update({ payerAddress })} maxLength={500} />
       <TextField label="TIN (optional)" value={details.payerTin} onChange={(payerTin) => update({ payerTin })} maxLength={50} />
+      <Checkbox
+        label="Remember payers on this device"
+        hint="Names, addresses and TINs are saved only in this browser, after you print. Turn off to erase them."
+        checked={rememberPayers}
+        onChange={setRememberPayers}
+      />
     </Section>
   );
 }

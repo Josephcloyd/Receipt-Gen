@@ -6,6 +6,8 @@ import { Section } from "@/components/ui/Section";
 import { Segmented } from "@/components/ui/Segmented";
 import type { TaxMode } from "@/lib/money/totals";
 import { deriveReceipt } from "../../model/derive";
+import { isItemSaved } from "../../model/device-lists";
+import { SavedItemsSection } from "../items/SavedItemsSection";
 import type { LineItem } from "../../model/types";
 import { useReceiptStore } from "../../store/use-receipt-store";
 
@@ -31,7 +33,10 @@ function ItemRow({ item, index, count, amountText }: ItemRowProps) {
   const updateItem = useReceiptStore((s) => s.updateItem);
   const moveItem = useReceiptStore((s) => s.moveItem);
   const removeItem = useReceiptStore((s) => s.removeItem);
+  const saveItemToList = useReceiptStore((s) => s.saveItemToList);
+  const isSaved = useReceiptStore((s) => isItemSaved(s.savedItems, item));
   const n = index + 1;
+  const canSave = item.description.trim() !== "";
 
   return (
     <li className="item">
@@ -74,6 +79,17 @@ function ItemRow({ item, index, count, amountText }: ItemRowProps) {
           <output className="item__amount">{amountText}</output>
         </div>
       </div>
+      {canSave && (
+        <div className="item__save">
+          {isSaved ? (
+            <span className="item__saved">✓ In my items</span>
+          ) : (
+            <button type="button" className="btn btn--link" onClick={() => saveItemToList(item.id)}>
+              Save to my items
+            </button>
+          )}
+        </div>
+      )}
     </li>
   );
 }
@@ -124,6 +140,7 @@ export function ItemsStep() {
 
   return (
     <>
+      <SavedItemsSection />
       <Section
         title="Items"
         description="Long descriptions wrap. Many items continue on extra pages automatically."

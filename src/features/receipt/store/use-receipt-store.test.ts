@@ -108,3 +108,74 @@ describe("receipt store", () => {
     expect(window.localStorage.getItem("urg-guest-receipt")).toBeNull();
   });
 });
+
+describe("device lists and opt-ins", () => {
+  const saved = (): string => window.localStorage.getItem("urg-guest-receipt") ?? "";
+
+  it("saves a line to the price list and adds it back into a new receipt", () => {
+    const row = store().draft.items[0];
+    store().updateItem(row.id, { description: "Sticker", unitPrice: "15" });
+    store().saveItemToList(row.id);
+    expect(store().savedItems.map((i) => i.description)).toEqual(["Sticker"]);
+
+    store().startNewReceipt();
+    store().addSavedItem(store().savedItems[0].id);
+    expect(store().draft.items).toHaveLength(1); // filled the blank row
+    expect(store().draft.items[0]).toMatchObject({ description: "Sticker", qty: "1", unitPrice: "15" });
+    expect(store().verified).toBe(false);
+
+    store().removeSavedItem(store().savedItems[0].id);
+    expect(store().savedItems).toEqual([]);
+  });
+
+  it("remembers the payer when a receipt is finished, and can apply or forget them", () => {
+    store().updateDetails({ payerName: "Juan Dela Cruz", payerAddress: "Cebu City", payerTin: "123" });
+    store().startNewReceipt();
+    expect(store().recentPayers).toEqual([{ name: "Juan Dela Cruz", address: "Cebu City", tin: "123" }]);
+    expect(store().draft.details.payerName).toBe("");
+
+    store().applyPayer(store().recentPayers[0]);
+    expect(store().draft.details).toMatchObject({ payerName: "Juan Dela Cruz", payerAddress: "Cebu City", payerTin: "123" });
+
+    store().forgetPayer("juan dela cruz");
+    expect(store().recentPayers).toEqual([]);
+  });
+
+  it("stops remembering payers, and erases the list, when switched off", () => {
+    store().updateDetails({ payerName: "Ana" });
+    store().recordPayer();
+    store().setRememberPayers(false);
+    expect(store().recentPayers).toEqual([]);
+    store().recordPayer();
+    expect(store().recentPayers).toEqual([]);
+    vi.advanceTimersByTime(SAVE_DELAY_MS);
+    expect(JSON.parse(saved()).state.recentPayers).toEqual([]);
+  });
+
+  it("keeps the signature on this device only after opting in", () => {
+    store().updateSignatory("receivedBy", { image: SIGNATURE });
+    vi.advanceTimersByTime(SAVE_DELAY_MS);
+    expect(saved()).not.toContain(SIGNATURE.dataUrl);
+
+    store().setRememberSignature(true);
+    vi.advanceTimersByTime(SAVE_DELAY_MS);
+    expect(saved()).toContain(SIGNATURE.dataUrl);
+
+    store().startNewReceipt();
+    expect(store().draft.receivedBy.image).toEqual(SIGNATURE); // still signed on the next receipt
+
+    store().setRememberSignature(false);
+    vi.advanceTimersByTime(SAVE_DELAY_MS);
+    expect(saved()).not.toContain(SIGNATURE.dataUrl);
+  });
+
+  it("clearAll also forgets the lists and opt-ins", () => {
+    store().updateItem(store().draft.items[0].id, { description: "Ink" });
+    store().saveItemToList(store().draft.items[0].id);
+    store().setRememberSignature(true);
+    store().clearAll();
+    expect(store().savedItems).toEqual([]);
+    expect(store().rememberSignature).toBe(false);
+    expect(store().rememberPayers).toBe(true);
+  });
+});
