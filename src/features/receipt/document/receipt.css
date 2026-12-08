@@ -1,0 +1,475 @@
+/* =============================================================================
+   Receipt document. Physical units (mm/pt) so screen, print and PDF match.
+   Variables set inline per document: --accent, --rcpt-font, --rcpt-fs,
+   --page-w, --page-h, --page-m.
+   ========================================================================== */
+
+.rcpt-page {
+  position: relative;
+  box-sizing: border-box;
+  width: var(--page-w);
+  height: var(--page-h);
+  padding: var(--page-m);
+  overflow: hidden;
+  background: #fff;
+  color: #1a1a1a;
+  font-family: var(--rcpt-font);
+  font-size: var(--rcpt-fs);
+  line-height: 1.35;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.rcpt-page *,
+.rcpt-page *::before,
+.rcpt-page *::after {
+  box-sizing: border-box;
+}
+
+.rcpt-body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.rcpt-page--roll .rcpt-body {
+  height: auto;
+}
+
+/* ---- header -------------------------------------------------------------- */
+.rcpt-header {
+  display: flex;
+  align-items: center;
+  gap: 4mm;
+  padding-bottom: 3mm;
+}
+.rcpt-header--center {
+  flex-direction: column;
+  text-align: center;
+  gap: 2mm;
+}
+.rcpt-header--right {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+.rcpt-logo {
+  flex: none;
+  display: block;
+  object-fit: contain;
+}
+.rcpt-biz {
+  min-width: 0;
+  flex: 1;
+}
+.rcpt-biz__name {
+  margin: 0;
+  font-size: 1.6em;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+.rcpt-biz__tagline {
+  margin: 0.5mm 0 0;
+  font-style: italic;
+  color: #555;
+}
+.rcpt-biz__meta {
+  margin: 1mm 0 0;
+  font-size: 0.85em;
+  color: #444;
+  overflow-wrap: anywhere;
+}
+.rcpt-banner {
+  display: block;
+  width: 100%;
+  max-height: 45mm;
+  object-fit: contain;
+  margin-bottom: 3mm;
+}
+
+.rcpt-titlebar {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4mm;
+  padding: 2mm 0;
+  border-top: 0.75pt solid var(--accent);
+  border-bottom: 0.75pt solid var(--accent);
+}
+.rcpt-title {
+  margin: 0;
+  font-size: 1.35em;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.rcpt-number {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.rcpt-number span {
+  color: #b00020;
+}
+
+.rcpt-parties {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 1mm 6mm;
+  padding: 3mm 0;
+}
+.rcpt-field {
+  display: flex;
+  gap: 2mm;
+  min-width: 0;
+}
+.rcpt-field__label {
+  flex: none;
+  color: #555;
+}
+.rcpt-field__value {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  border-bottom: 0.5pt solid #bbb;
+  overflow-wrap: anywhere;
+}
+
+/* ---- items table ------------------------------------------------------------ */
+.rcpt-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.rcpt-table th,
+.rcpt-table td {
+  padding: 1.4mm 2mm;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.rcpt-table th {
+  font-size: 0.85em;
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 1pt solid #222;
+}
+.rcpt-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.rcpt-table tbody td {
+  border-bottom: 0.5pt solid #ddd;
+}
+.rcpt-continued {
+  margin: 1mm 0 0;
+  font-size: 0.8em;
+  font-style: italic;
+  color: #666;
+  text-align: right;
+}
+
+/* ---- closing: totals, words, payment, signatures, footer --------------------- */
+.rcpt-closing {
+  padding-top: 3mm;
+}
+.rcpt-closing-grid {
+  display: grid;
+  grid-template-columns: 1fr 62mm;
+  gap: 6mm;
+  align-items: start;
+}
+.rcpt-totals {
+  width: 100%;
+  border-collapse: collapse;
+}
+.rcpt-totals td {
+  padding: 0.8mm 0;
+}
+.rcpt-totals td:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.rcpt-totals .rcpt-total td {
+  padding-top: 1.6mm;
+  font-size: 1.2em;
+  font-weight: 700;
+  border-top: 1pt solid #222;
+}
+.rcpt-words {
+  margin: 0 0 2mm;
+  padding: 2mm 3mm;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--accent) 8%, white);
+  border-left: 1.5mm solid var(--accent);
+}
+.rcpt-words .rcpt-words__label {
+  font-weight: 400;
+  color: #555;
+}
+.rcpt-info {
+  margin: 0.8mm 0;
+}
+.rcpt-info b {
+  color: #555;
+  font-weight: 400;
+}
+
+.rcpt-signatures {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10mm;
+  margin-top: 8mm;
+}
+.rcpt-sig {
+  width: 62mm;
+  text-align: center;
+}
+.rcpt-sig__area {
+  position: relative;
+  height: 18mm;
+}
+.rcpt-sig__img {
+  position: absolute;
+  left: 50%;
+  bottom: -2mm;
+  max-width: 60mm;
+  height: 16mm;
+  object-fit: contain;
+  transform-origin: bottom center;
+  pointer-events: none;
+}
+.rcpt-sig__line {
+  border-top: 0.75pt solid #222;
+  padding-top: 1mm;
+}
+.rcpt-sig__name {
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.rcpt-sig__role {
+  font-size: 0.85em;
+  color: #555;
+}
+
+.rcpt-footer {
+  margin-top: 6mm;
+  padding-top: 2mm;
+  border-top: 0.5pt solid #ccc;
+  font-size: 0.8em;
+  color: #444;
+  text-align: center;
+}
+.rcpt-footer p {
+  margin: 0.5mm 0;
+}
+.rcpt-footer__img {
+  display: block;
+  width: 100%;
+  max-height: 30mm;
+  object-fit: contain;
+}
+.rcpt-thanks {
+  font-weight: 600;
+  color: var(--accent);
+}
+.rcpt-disclaimer {
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+/* ---- page footer (Page X of Y) ----------------------------------------------- */
+.rcpt-pagefoot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: 2mm;
+  font-size: 0.75em;
+  color: #666;
+}
+.rcpt-copy {
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+/* ---- watermark -------------------------------------------------------------- */
+.rcpt-watermark {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.rcpt-watermark__text {
+  font-size: 30mm;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+  opacity: 0.1;
+  transform: rotate(-30deg);
+  border: 2mm solid currentColor;
+  padding: 2mm 8mm;
+  border-radius: 4mm;
+}
+.rcpt-watermark__text--draft,
+.rcpt-watermark__text--void {
+  color: #b00020;
+  opacity: 0.14;
+}
+.rcpt-watermark__logo {
+  width: 60%;
+  max-height: 60%;
+  object-fit: contain;
+  opacity: 0.07;
+  filter: grayscale(1);
+}
+
+/* ---- templates ------------------------------------------------------------- */
+/* Classic: formal double border around the whole page body */
+.rcpt--classic .rcpt-body {
+  border: 2.5pt double #222;
+  padding: 4mm;
+}
+.rcpt--classic .rcpt-table th,
+.rcpt--classic .rcpt-table td {
+  border: 0.5pt solid #555;
+}
+.rcpt--classic .rcpt-table th {
+  background: #f2f2f2;
+}
+.rcpt--classic .rcpt-title {
+  flex: 1;
+  text-align: center;
+}
+
+/* Modern: accent color band */
+.rcpt--modern .rcpt-header {
+  margin: calc(var(--page-m) * -1) calc(var(--page-m) * -1) 0;
+  padding: var(--page-m);
+  padding-bottom: 5mm;
+  background: var(--accent);
+  color: #fff;
+}
+.rcpt--modern .rcpt-biz__name,
+.rcpt--modern .rcpt-biz__tagline,
+.rcpt--modern .rcpt-biz__meta {
+  color: #fff;
+}
+.rcpt--modern .rcpt-titlebar {
+  border: 0;
+  padding-top: 4mm;
+}
+.rcpt--modern .rcpt-title {
+  color: var(--accent);
+}
+.rcpt--modern .rcpt-table th {
+  background: var(--accent);
+  color: #fff;
+  border-bottom: 0;
+}
+.rcpt--modern .rcpt-table tbody tr:nth-child(even) td {
+  background: color-mix(in srgb, var(--accent) 5%, white);
+}
+.rcpt--modern .rcpt-totals .rcpt-total td {
+  color: var(--accent);
+  border-top-color: var(--accent);
+}
+
+/* Minimal: no boxes, quiet lines */
+.rcpt--minimal .rcpt-titlebar {
+  border-top: 0;
+  border-bottom: 0.5pt solid #ccc;
+}
+.rcpt--minimal .rcpt-title {
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  font-size: 1.1em;
+}
+.rcpt--minimal .rcpt-biz__name {
+  color: #1a1a1a;
+  font-weight: 600;
+}
+.rcpt--minimal .rcpt-table th {
+  border-bottom: 0.5pt solid #999;
+  color: #666;
+  font-weight: 500;
+}
+.rcpt--minimal .rcpt-table tbody td {
+  border-bottom: 0;
+}
+.rcpt--minimal .rcpt-words {
+  background: none;
+  border-left: 0;
+  padding: 0;
+  font-style: italic;
+  font-weight: 400;
+}
+.rcpt--minimal .rcpt-field__value {
+  border-bottom: 0;
+}
+
+/* ---- 80 mm thermal roll: one column, compact -------------------------------- */
+.rcpt-page--roll .rcpt-header,
+.rcpt-page--roll .rcpt-header--right {
+  flex-direction: column;
+  text-align: center;
+  gap: 1mm;
+}
+.rcpt-page--roll .rcpt-titlebar {
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5mm;
+}
+.rcpt-page--roll .rcpt-parties,
+.rcpt-page--roll .rcpt-closing-grid {
+  grid-template-columns: 1fr;
+  gap: 1mm;
+}
+.rcpt-page--roll .rcpt-table th,
+.rcpt-page--roll .rcpt-table td {
+  padding: 0.8mm 0.5mm;
+  border-left: 0;
+  border-right: 0;
+}
+.rcpt-page--roll .rcpt-signatures {
+  flex-direction: column;
+  align-items: center;
+  gap: 4mm;
+}
+.rcpt-page--roll .rcpt-sig {
+  width: 100%;
+}
+.rcpt-page--roll .rcpt-watermark__text {
+  font-size: 12mm;
+}
+.rcpt--classic.rcpt-page--roll .rcpt-body {
+  border-width: 1.5pt;
+  padding: 2mm;
+}
+.rcpt--modern.rcpt-page--roll .rcpt-header {
+  margin: 0;
+  padding: 2mm;
+}
+
+/* ---- measurement layer (off-screen, never printed) -------------------------- */
+.rcpt-measure {
+  position: absolute;
+  left: -10000px;
+  top: 0;
+  /* zero-height box: children keep their real size (that is what we measure)
+     but the layer can never extend the printed document by a blank page */
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+/* only the full-content copy grows; the empty page keeps its real height so
+   the [data-m="space"] filler measures the usable area of one page */
+.rcpt-measure [data-m="all"] .rcpt-page {
+  height: auto;
+}
