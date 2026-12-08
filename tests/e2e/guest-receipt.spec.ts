@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { drawSignature, fillValidReceipt, goToStep, showEditor, showPreview, visiblePages } from "./helpers";
 
 test.beforeEach(async ({ page }) => {

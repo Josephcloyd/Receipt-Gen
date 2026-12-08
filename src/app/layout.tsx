@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { INTRO_SPLASH_SCRIPT } from "@/lib/intro-splash/intro-splash";
 import { fontVariables } from "./fonts";
 import "./globals.css";
 
@@ -11,12 +12,17 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#f3ede2",
+  themeColor: "#f1efe8",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={fontVariables}>
+    // suppressHydrationWarning: the intro splash script may add a class to <html> before hydration.
+    <html lang="en" className={fontVariables} suppressHydrationWarning>
+      <head>
+        {/* Static string from our own constants, no user input. */}
+        <script dangerouslySetInnerHTML={{ __html: INTRO_SPLASH_SCRIPT }} />
+      </head>
       <body>{children}</body>
     </html>
   );
