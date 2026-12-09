@@ -53,12 +53,26 @@ describe("receipt store", () => {
     expect(before.items).toHaveLength(1); // original draft untouched
   });
 
-  it("assigns month-coded guest numbers that increment", () => {
-    store().updateDetails({ date: "2026-03-05" });
+  it("assigns running numbers: only digits when there is no prefix", () => {
     store().assignNextNumber();
-    expect(store().draft.details.number).toBe("MR001");
+    expect(store().draft.details.number).toBe("001");
     store().assignNextNumber();
-    expect(store().draft.details.number).toBe("MR002");
+    expect(store().draft.details.number).toBe("002");
+  });
+
+  it("puts only the owner's prefix in front of the count", () => {
+    store().updateBranding({ numberPrefix: "JA" });
+    store().assignNextNumber();
+    expect(store().draft.details.number).toBe("JA001");
+  });
+
+  it("starting the next receipt continues after a number typed by hand", () => {
+    store().assignNextNumber();
+    store().updateDetails({ number: "105" });
+    store().startNewReceipt();
+    expect(store().draft.details.number).toBe("106");
+    store().startNewReceipt();
+    expect(store().draft.details.number).toBe("107");
   });
 
   it("starts a new receipt keeping branding but clearing payer, items and signatures", () => {
@@ -70,7 +84,16 @@ describe("receipt store", () => {
     expect(d.branding.businessName).toBe("Cloy's Bakery");
     expect(d.details.payerName).toBe("");
     expect(d.receivedBy).toMatchObject({ name: "Cloy", image: null });
-    expect(d.details.number).toMatch(/^[A-Z]{2}\d{3}$/);
+    expect(d.details.number).toMatch(/^\d{3}$/);
+  });
+
+  it("leaves signatures off until turned on, and keeps the choice for the next receipt", () => {
+    expect(store().draft.layout.showSignatures).toBe(false);
+    store().updateLayout({ showSignatures: true });
+    store().startNewReceipt();
+    expect(store().draft.layout.showSignatures).toBe(true);
+    store().clearAll();
+    expect(store().draft.layout.showSignatures).toBe(false);
   });
 
   it("never writes signatures to localStorage", () => {
@@ -219,26 +242,25 @@ describe("receipt history link", () => {
   });
 
   it("'Use next number' skips numbers already in the history", () => {
-    useHistoryStore.setState({ records: [issuedRecord("MR001"), issuedRecord("MR002")] });
-    store().updateDetails({ date: "2026-03-05" });
+    useHistoryStore.setState({ records: [issuedRecord("001"), issuedRecord("002")] });
     store().assignNextNumber();
-    expect(store().draft.details.number).toBe("MR003");
+    expect(store().draft.details.number).toBe("003");
   });
 
   it("opening a receipt from history shows it as checked and linked", () => {
-    const record = issuedRecord("MR001");
-    store().openFromHistory(record.draft, { id: record.id, number: "MR001", isVoid: false });
+    const record = issuedRecord("001");
+    store().openFromHistory(record.draft, { id: record.id, number: "001", isVoid: false });
     expect(store().verified).toBe(true);
-    expect(store().historyLink).toEqual({ id: record.id, number: "MR001", isVoid: false });
-    expect(store().draft.details.number).toBe("MR001");
+    expect(store().historyLink).toEqual({ id: record.id, number: "001", isVoid: false });
+    expect(store().draft.details.number).toBe("001");
   });
 
   it("starting from a history receipt gives it the next free number, unchecked and unlinked", () => {
-    useHistoryStore.setState({ records: [issuedRecord("MR001")] });
-    store().setHistoryLink({ id: "rec-MR001", number: "MR001", isVoid: false });
+    useHistoryStore.setState({ records: [issuedRecord("001")] });
+    store().setHistoryLink({ id: "rec-001", number: "001", isVoid: false });
     const base = store().draft;
     store().startFrom({ ...base, details: { ...base.details, number: "", date: "2026-03-09" }, receivedBy: { ...base.receivedBy, image: SIGNATURE } });
-    expect(store().draft.details.number).toBe("MR002");
+    expect(store().draft.details.number).toBe("002");
     expect(store().verified).toBe(false);
     expect(store().historyLink).toBeNull();
     expect(store().draft.receivedBy.image).toBeNull();
@@ -246,14 +268,14 @@ describe("receipt history link", () => {
 
   it("remembers the history opt-in and link between visits", () => {
     store().setKeepHistory(true);
-    store().setHistoryLink({ id: "rec-1", number: "MR001", isVoid: false });
+    store().setHistoryLink({ id: "rec-1", number: "001", isVoid: false });
     vi.advanceTimersByTime(SAVE_DELAY_MS);
     expect(saved()).toContain('"keepHistory":true');
     expect(saved()).toContain('"historyLink":{"id":"rec-1"');
   });
 
   it("a new receipt is no longer linked to the history record", () => {
-    store().setHistoryLink({ id: "rec-1", number: "MR001", isVoid: false });
+    store().setHistoryLink({ id: "rec-1", number: "001", isVoid: false });
     store().startNewReceipt();
     expect(store().historyLink).toBeNull();
   });

@@ -33,6 +33,12 @@ export async function fillValidReceipt(page: Page): Promise<void> {
   await page.getByLabel("Unit price").first().fill("750.25");
 }
 
+/** Signatures are off by default: open the Signature step and turn them on. */
+export async function addSignatureLine(page: Page): Promise<void> {
+  await goToStep(page, "Signature");
+  await page.getByLabel("Add a signature to the receipt").check();
+}
+
 export async function drawSignature(page: Page): Promise<void> {
   const pad = page.locator("canvas.sigpad");
   await pad.scrollIntoViewIfNeeded();

@@ -20,9 +20,9 @@ describe("restoreSnapshot", () => {
   it("keeps valid saved values", () => {
     const saved = fallback();
     const draft = { ...saved.draft, branding: { ...saved.draft.branding, businessName: "Dalisay", accentColor: "#123456" } };
-    const restored = restoreSnapshot({ draft, guestCounter: { year: 2026, month: 12, seq: 4 } }, fallback());
+    const restored = restoreSnapshot({ draft, guestCounter: { seq: 4, width: 4 } }, fallback());
     expect(restored.draft.branding.businessName).toBe("Dalisay");
-    expect(restored.guestCounter).toEqual({ year: 2026, month: 12, seq: 4 });
+    expect(restored.guestCounter).toEqual({ seq: 4, width: 4 });
   });
 
   it("falls back to defaults for garbage", () => {
@@ -85,6 +85,27 @@ describe("restoreSnapshot", () => {
     expect(optedIn.draft.approvedBy?.image).toEqual(image);
   });
 
+  it("prints no signature line unless the user turned signatures on", () => {
+    expect(fallback().draft.layout.showSignatures).toBe(false);
+    expect(restoreSnapshot({ draft: { layout: { showSignatures: true } } }, fallback()).draft.layout.showSignatures).toBe(true);
+    expect(restoreSnapshot({ draft: { layout: { showSignatures: false } } }, fallback()).draft.layout.showSignatures).toBe(false);
+  });
+
+  it("keeps signatures on for an older save that already had one", () => {
+    const image = { dataUrl: "data:image/png;base64,AAAA", width: 10, height: 10 };
+    const signed = { draft: { receivedBy: { name: "Maria", image } }, rememberSignature: true };
+    const secondSigner = { draft: { approvedBy: { name: "Jo" } } };
+    const unsigned = { draft: { receivedBy: { name: "Maria" } } };
+
+    expect(restoreSnapshot(signed, fallback()).draft.layout.showSignatures).toBe(true);
+    expect(restoreSnapshot(secondSigner, fallback()).draft.layout.showSignatures).toBe(true);
+    expect(restoreSnapshot(unsigned, fallback()).draft.layout.showSignatures).toBe(false);
+    expect(
+      restoreSnapshot({ draft: { layout: { showSignatures: "yes" }, receivedBy: { image } }, rememberSignature: true }, fallback())
+        .draft.layout.showSignatures,
+    ).toBe(true);
+  });
+
   it("restores saved items and recent payers, dropping malformed entries", () => {
     const restored = restoreSnapshot(
       {
@@ -122,8 +143,15 @@ describe("restoreSnapshot", () => {
     expect(restored.draft.branding.labels).toEqual({ date: "Fecha" });
   });
 
+  it("carries on the count from an older month-coded save", () => {
+    expect(restoreSnapshot({ guestCounter: { year: 2026, month: 12, seq: 3 } }, fallback()).guestCounter).toEqual({
+      seq: 3,
+      width: 3,
+    });
+  });
+
   it("rejects an invalid counter", () => {
-    expect(restoreSnapshot({ guestCounter: { year: "x", month: 1, seq: 1 } }, fallback()).guestCounter).toBeNull();
+    expect(restoreSnapshot({ guestCounter: { seq: "x" } }, fallback()).guestCounter).toBeNull();
   });
 });
 

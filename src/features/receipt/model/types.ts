@@ -117,6 +117,8 @@ export interface Layout {
   readonly paperSize: PaperSize;
   readonly watermark: Watermark;
   readonly includeDuplicate: boolean;
+  /** Print the signature lines. Off by default: most receipts sent by phone are not signed. */
+  readonly showSignatures: boolean;
 }
 
 /**

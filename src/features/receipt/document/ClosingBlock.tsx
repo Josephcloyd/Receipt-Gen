@@ -146,7 +146,7 @@ function Footer({ view }: { view: ReceiptView }) {
 
 /** Last-page block: totals, amount in words, payment info, signatures, footer. */
 export function ClosingBlock({ view, renderSignature }: Props) {
-  const { details, receivedBy, approvedBy, partial } = view.draft;
+  const { details, receivedBy, approvedBy, partial, layout } = view.draft;
   const { label, derived } = view;
 
   return (
@@ -168,10 +168,12 @@ export function ClosingBlock({ view, renderSignature }: Props) {
         </div>
       </div>
 
-      <div className="rcpt-signatures">
-        {approvedBy && <SignatureBlock signatory={approvedBy} renderImage={renderSignature} />}
-        <SignatureBlock signatory={receivedBy} renderImage={renderSignature} />
-      </div>
+      {layout.showSignatures && (
+        <div className="rcpt-signatures">
+          {approvedBy && <SignatureBlock signatory={approvedBy} renderImage={renderSignature} />}
+          <SignatureBlock signatory={receivedBy} renderImage={renderSignature} />
+        </div>
+      )}
 
       <Footer view={view} />
     </div>

@@ -2,7 +2,7 @@ import type { PersistStorage, StorageValue } from "zustand/middleware";
 import { isSupportedCurrency } from "@/lib/currency/currencies";
 import type { ImageAsset } from "@/lib/image/types";
 import { DISCOUNT_TYPES, TAX_MODES } from "@/lib/money/totals";
-import type { GuestCounter } from "@/lib/numbering/receipt-number";
+import { SEQUENCE_WIDTH, type GuestCounter } from "@/lib/numbering/receipt-number";
 import { DEFAULT_SIGNATORY, newLineItem } from "../model/defaults";
 import { MAX_RECENT_PAYERS, MAX_SAVED_ITEMS, type SavedItem, type SavedPayer } from "../model/device-lists";
 import { clampPlacement } from "../model/placement";
@@ -112,12 +112,26 @@ function restoreSignatory(base: Signatory, raw: unknown, keepImage: boolean): Si
   return { ...merged, image: keepImage ? merged.image : null, placement: clampPlacement(merged.placement) };
 }
 
+/**
+ * Saves from before signatures became optional always printed them: keep them on
+ * for anyone who had actually signed or added a second signer.
+ */
+function restoreShowSignatures(rawLayout: unknown, receivedBy: Signatory, approvedBy: Signatory | null): boolean {
+  const chosen = isRecord(rawLayout) ? rawLayout.showSignatures : undefined;
+  if (typeof chosen === "boolean") return chosen;
+  return receivedBy.image !== null || approvedBy !== null;
+}
+
 /** Rebuilds a draft from untrusted saved data; signature images only when `keepSignatures`. */
 export function restoreDraft(base: ReceiptDraft, raw: unknown, keepSignatures: boolean): ReceiptDraft {
   const p = isRecord(raw) ? raw : {};
   const details = mergeShape(base.details, p.details);
   const totals = mergeShape(base.totals, p.totals);
   const layout = mergeShape(base.layout, p.layout);
+  const receivedBy = restoreSignatory(base.receivedBy, p.receivedBy, keepSignatures);
+  const approvedBy = isRecord(p.approvedBy)
+    ? restoreSignatory({ ...DEFAULT_SIGNATORY, roleLabel: "Approved by" }, p.approvedBy, keepSignatures)
+    : null;
   return {
     branding: restoreBranding(base.branding, p.branding),
     details: {
@@ -133,12 +147,11 @@ export function restoreDraft(base: ReceiptDraft, raw: unknown, keepSignatures: b
       discountType: oneOf(totals.discountType, DISCOUNT_TYPES, base.totals.discountType),
     },
     partial: mergeShape(base.partial, p.partial),
-    receivedBy: restoreSignatory(base.receivedBy, p.receivedBy, keepSignatures),
-    approvedBy: isRecord(p.approvedBy)
-      ? restoreSignatory({ ...DEFAULT_SIGNATORY, roleLabel: "Approved by" }, p.approvedBy, keepSignatures)
-      : null,
+    receivedBy,
+    approvedBy,
     layout: {
       ...layout,
+      showSignatures: restoreShowSignatures(p.layout, receivedBy, approvedBy),
       template: oneOf(layout.template, TEMPLATES, base.layout.template),
       paperSize: oneOf(layout.paperSize, PAPER_SIZES, base.layout.paperSize),
       watermark: oneOf(layout.watermark, WATERMARKS, base.layout.watermark),
@@ -146,12 +159,14 @@ export function restoreDraft(base: ReceiptDraft, raw: unknown, keepSignatures: b
   };
 }
 
+/** Older saves also held a year and month; their count simply carries on. */
 function restoreCounter(raw: unknown): GuestCounter | null {
   if (!isRecord(raw)) return null;
-  const { year, month, seq } = raw;
+  const { seq, width } = raw;
   const isInt = (v: unknown, min: number, max: number): v is number =>
     typeof v === "number" && Number.isInteger(v) && v >= min && v <= max;
-  return isInt(year, 2000, 2999) && isInt(month, 1, 12) && isInt(seq, 0, 1_000_000_000) ? { year, month, seq } : null;
+  if (!isInt(seq, 0, 999_999_999)) return null;
+  return { seq, width: isInt(width, SEQUENCE_WIDTH, 9) ? width : SEQUENCE_WIDTH };
 }
 
 function restoreSavedItems(raw: unknown): readonly SavedItem[] {

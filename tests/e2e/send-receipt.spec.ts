@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { drawSignature, fillValidReceipt, goToStep } from "./helpers";
+import { addSignatureLine, drawSignature, fillValidReceipt, goToStep } from "./helpers";
 
 const PDF_TIMEOUT_MS = 30_000;
 
@@ -28,14 +28,14 @@ const pageCount = (pdf: Buffer): number => (pdf.toString("latin1").match(/\/Type
 test("Download PDF saves a real, one-page PDF named after the receipt", async ({ page }) => {
   await page.goto("/");
   await fillValidReceipt(page);
-  await goToStep(page, "Signature");
+  await addSignatureLine(page);
   await drawSignature(page);
   await verifyReceipt(page);
 
   const pdf = await downloadPdf(page);
 
   await expect(page.getByRole("status").filter({ hasText: "PDF saved to your downloads." })).toBeVisible();
-  expect(pdf.name).toMatch(/^Official Receipt [A-Z]{2}\d{3}\.pdf$/);
+  expect(pdf.name).toMatch(/^Official Receipt \d{3}\.pdf$/);
   expect(pdf.bytes.subarray(0, 5).toString("latin1")).toBe("%PDF-");
   expect(pageCount(pdf.bytes)).toBe(1);
   // a page image at print resolution, not an empty shell
@@ -106,7 +106,7 @@ test.describe("on a phone that can share files", () => {
     const [file] = await sharedFiles(page, 1);
     expect(file.inTap).toBe(true);
     expect(file.type).toBe("image/jpeg");
-    expect(file.name).toMatch(/^Official Receipt [A-Z]{2}\d{3}\.jpg$/);
+    expect(file.name).toMatch(/^Official Receipt \d{3}\.jpg$/);
     expect(file.size).toBeGreaterThan(30_000);
     await expect(page.getByRole("status").filter({ hasText: "Sent." })).toBeVisible();
   });
@@ -133,7 +133,7 @@ test("Download image saves a JPEG of the receipt", async ({ page }) => {
 
   const image = await download(page, "image");
 
-  expect(image.name).toMatch(/^Official Receipt [A-Z]{2}\d{3}\.jpg$/);
+  expect(image.name).toMatch(/^Official Receipt \d{3}\.jpg$/);
   // JPEG files start with FF D8 FF
   expect([...image.bytes.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
 });

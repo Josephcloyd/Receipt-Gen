@@ -46,7 +46,7 @@ function DocumentSection() {
       <div className="grid2">
         <TextField
           label="Number prefix"
-          hint="Optional, e.g. OR-"
+          hint="Optional letters in front of the number, e.g. OR-. Leave blank for numbers only."
           value={prefix}
           onChange={(numberPrefix) => updateBranding({ numberPrefix: numberPrefix.replace(/[^A-Za-z0-9/_-]/g, "").slice(0, 12) })}
         />
@@ -54,7 +54,7 @@ function DocumentSection() {
           <TextField
             label="Receipt no."
             isRequired
-            hint="Month code + sequence, e.g. JA001. You can type your own."
+            hint="Your prefix, then a running count, e.g. OR-001. You can type your own."
             value={details.number}
             onChange={(number) => updateDetails({ number: number.slice(0, 30) })}
           />

@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { drawSignature, fillValidReceipt, goToStep, showEditor, showPreview, visiblePages } from "./helpers";
+import { addSignatureLine, drawSignature, fillValidReceipt, goToStep, showEditor, showPreview, visiblePages } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
@@ -24,7 +24,7 @@ test("totals, amount in words and number update live in the preview", async ({ p
   await expect(receipt).toContainText("Dalisay Printing Services");
   await expect(receipt).toContainText("₱1,500.50");
   await expect(receipt).toContainText("One Thousand Five Hundred Pesos and 50/100 Only");
-  await expect(receipt).toContainText(/No\.\s*[A-Z]{2}\d{3}/);
+  await expect(receipt).toContainText(/No\.\s*\d{3}/);
 });
 
 test("verifying removes the DRAFT mark, and any edit brings it back", async ({ page }) => {
@@ -62,7 +62,7 @@ test("a short receipt fits on one page; many items spill onto numbered pages", a
 
 test("business details survive a reload but the drawn signature does not", async ({ page }) => {
   await fillValidReceipt(page);
-  await goToStep(page, "Signature");
+  await addSignatureLine(page);
   await drawSignature(page);
 
   await page.reload();
@@ -71,6 +71,24 @@ test("business details survive a reload but the drawn signature does not", async
   await expect(page.getByText("Issuing as")).toContainText("Dalisay Printing Services");
   await goToStep(page, "Signature");
   await expect(page.getByRole("img", { name: /Current signature/ })).toHaveCount(0);
+});
+
+test("a receipt has no signature line until the owner adds one", async ({ page }) => {
+  await fillValidReceipt(page);
+  await showPreview(page);
+  const receipt = visiblePages(page).first();
+  await expect(receipt).not.toContainText("Received by");
+
+  await showEditor(page);
+  await addSignatureLine(page);
+  await showPreview(page);
+  await expect(receipt).toContainText("Received by");
+
+  await showEditor(page);
+  await page.getByLabel("Add a signature to the receipt").uncheck();
+  await expect(page.getByRole("tab", { name: "Draw" })).toHaveCount(0);
+  await showPreview(page);
+  await expect(receipt).not.toContainText("Received by");
 });
 
 test("the page never scrolls sideways", async ({ page }) => {

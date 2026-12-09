@@ -159,7 +159,7 @@ export function createDefaultDraft(idFactory: () => string, now: Date = new Date
     partial: NO_PARTIAL_PAYMENT,
     receivedBy: DEFAULT_SIGNATORY,
     approvedBy: null,
-    layout: { template: "classic", paperSize: "a4", watermark: "none", includeDuplicate: false },
+    layout: { template: "classic", paperSize: "a4", watermark: "none", includeDuplicate: false, showSignatures: false },
   };
 }
 

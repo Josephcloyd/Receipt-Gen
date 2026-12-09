@@ -104,6 +104,29 @@ function SignatoryEditor({ role, signatory }: { role: SignatoryRole; signatory: 
 }
 
 export function SignatureStep() {
+  const showSignatures = useReceiptStore((s) => s.draft.layout.showSignatures);
+  const updateLayout = useReceiptStore((s) => s.updateLayout);
+
+  return (
+    <>
+      <div className="notice notice--quiet">
+        <Checkbox
+          label="Add a signature to the receipt"
+          hint={
+            showSignatures
+              ? "A signature line is printed for the person who received the payment."
+              : "Off: no signature line is printed. Most receipts sent by phone do not need one."
+          }
+          checked={showSignatures}
+          onChange={(checked) => updateLayout({ showSignatures: checked })}
+        />
+      </div>
+      {showSignatures && <Signatories />}
+    </>
+  );
+}
+
+function Signatories() {
   const receivedBy = useReceiptStore((s) => s.draft.receivedBy);
   const approvedBy = useReceiptStore((s) => s.draft.approvedBy);
   const setApprovedByEnabled = useReceiptStore((s) => s.setApprovedByEnabled);

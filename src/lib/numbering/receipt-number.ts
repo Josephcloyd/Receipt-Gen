@@ -1,23 +1,21 @@
 /**
- * Receipt numbering: prefix + 2-letter month code + 3-digit sequence (grows past
- * 999). Mirrors SQL public.format_receipt_number; accounts are numbered by the
- * database, guests by a counter kept only in their own browser.
+ * Receipt numbering: the owner's optional prefix + a running count, e.g. 001 or
+ * OR-001. Nothing else is added, and the count never restarts, so a number is
+ * never handed out twice. Guests are numbered by a counter kept only in their
+ * own browser.
  */
 
-export const MONTH_CODES = ["JA", "FE", "MR", "AP", "MY", "JN", "JL", "AU", "SE", "OC", "NO", "DE"] as const;
+/** Digits a count is padded to unless the owner's own numbers use more. */
+export const SEQUENCE_WIDTH = 3;
 
 const RECEIPT_NUMBER_PATTERN = /^[A-Za-z0-9/_-]{1,30}$/;
 export const PREFIX_PATTERN = /^[A-Za-z0-9/_-]{0,12}$/;
 
-export function formatReceiptNumber(prefix: string, month: number, seq: number): string {
-  if (!Number.isInteger(month) || month < 1 || month > 12) {
-    throw new RangeError(`Invalid month: ${month}`);
-  }
+export function formatReceiptNumber(prefix: string, seq: number, width: number = SEQUENCE_WIDTH): string {
   if (!Number.isInteger(seq) || seq < 1) {
     throw new RangeError(`Invalid sequence: ${seq}`);
   }
-  const sequence = seq < 1000 ? String(seq).padStart(3, "0") : String(seq);
-  return `${prefix}${MONTH_CODES[month - 1]}${sequence}`;
+  return `${prefix}${String(seq).padStart(width, "0")}`;
 }
 
 export function isValidReceiptNumber(value: string): boolean {
@@ -25,25 +23,37 @@ export function isValidReceiptNumber(value: string): boolean {
 }
 
 export interface GuestCounter {
-  readonly year: number;
-  readonly month: number;
   readonly seq: number;
+  /** Digits to pad to, taken from the owner's own numbers (at least 3). */
+  readonly width: number;
 }
 
-/**
- * Next number for guest mode; resets per month and per year, and skips any
- * number `isTaken` reports as already issued. Pure: returns the new counter.
- */
+/** The running count in `number`, when it is exactly `prefix` + digits (prefix case ignored). */
+export function sequenceOf(number: string, prefix: string): GuestCounter | null {
+  if (!number.toUpperCase().startsWith(prefix.toUpperCase())) return null;
+  const digits = number.slice(prefix.length);
+  if (!/^\d{1,9}$/.test(digits)) return null;
+  const seq = Number(digits);
+  return seq >= 1 ? { seq, width: digits.length } : null;
+}
+
+interface NextNumberOptions {
+  /** A number the owner just used (perhaps typed by hand): continue after it. */
+  readonly after?: string;
+  /** Numbers already issued on this device are skipped. */
+  readonly isTaken?: (number: string) => boolean;
+}
+
+/** Next number for guest mode. Pure: returns the number and the new counter. */
 export function nextGuestNumber(
   previous: GuestCounter | null,
   prefix: string,
-  date: Date,
-  isTaken: (number: string) => boolean = () => false,
+  { after, isTaken = () => false }: NextNumberOptions = {},
 ): { number: string; counter: GuestCounter } {
-  const year = date.getFullYear();
-  const month = date.getMonth() + 1;
-  const samePeriod = previous !== null && previous.year === year && previous.month === month;
-  let seq = samePeriod ? previous.seq + 1 : 1;
-  while (isTaken(formatReceiptNumber(prefix, month, seq))) seq += 1;
-  return { number: formatReceiptNumber(prefix, month, seq), counter: { year, month, seq } };
+  const typed = after === undefined ? null : sequenceOf(after, prefix);
+  const last = typed && (!previous || typed.seq > previous.seq) ? typed : previous;
+  const width = Math.max(SEQUENCE_WIDTH, last?.width ?? SEQUENCE_WIDTH);
+  let seq = (last?.seq ?? 0) + 1;
+  while (isTaken(formatReceiptNumber(prefix, seq, width))) seq += 1;
+  return { number: formatReceiptNumber(prefix, seq, width), counter: { seq, width } };
 }

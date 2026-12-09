@@ -58,9 +58,9 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
 function ReceiptSummary() {
   const draft = useReceiptStore((s) => s.draft);
   const derived = deriveReceipt(draft);
-  const { details, branding, receivedBy, approvedBy } = draft;
+  const { details, branding, receivedBy, approvedBy, layout } = draft;
   const { totals, money } = derived;
-  const signers = [receivedBy, ...(approvedBy ? [approvedBy] : [])];
+  const signers = layout.showSignatures ? [receivedBy, ...(approvedBy ? [approvedBy] : [])] : [];
 
   return (
     <Section title="Check every line" description="This is exactly what will be printed. Compare it with the payment you received.">

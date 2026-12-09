@@ -124,12 +124,6 @@ const stampFor = (watermark: Watermark, isPartial: boolean): Watermark => {
   return watermark === "partial" ? "none" : watermark;
 };
 
-/** The receipt's own date decides its month code; an unfinished date falls back to today. */
-const numberingDate = (isoDate: string): Date => {
-  const date = new Date(`${isoDate}T00:00:00`);
-  return Number.isNaN(date.getTime()) ? new Date() : date;
-};
-
 /** Writes are batched; a full quota retries without the branding images. */
 const storage = createDebouncedStorage<PersistedSnapshot>(400, (snapshot) => ({
   ...snapshot,
@@ -187,8 +181,7 @@ export const useReceiptStore = create<ReceiptState & ReceiptActions>()(
 
         assignNextNumber: () =>
           set((s) => {
-            const when = numberingDate(s.draft.details.date);
-            const { number, counter } = nextGuestNumber(s.guestCounter, s.draft.branding.numberPrefix, when, isTakenNumber);
+            const { number, counter } = nextGuestNumber(s.guestCounter, s.draft.branding.numberPrefix, { isTaken: isTakenNumber });
             return {
               draft: { ...s.draft, details: { ...s.draft.details, number } },
               guestCounter: counter,
@@ -201,7 +194,11 @@ export const useReceiptStore = create<ReceiptState & ReceiptActions>()(
             const fresh = createDefaultDraft(newId);
             const keepSignature = s.rememberSignature;
             const prefix = s.draft.branding.numberPrefix;
-            const { number, counter } = nextGuestNumber(s.guestCounter, prefix, new Date(), isTakenNumber);
+            // continue after the receipt just finished, even if its number was typed by hand
+            const { number, counter } = nextGuestNumber(s.guestCounter, prefix, {
+              after: s.draft.details.number,
+              isTaken: isTakenNumber,
+            });
             const keep = s.draft;
             return {
               draft: {
@@ -276,8 +273,7 @@ export const useReceiptStore = create<ReceiptState & ReceiptActions>()(
         startFrom: (draft) =>
           set((s) => {
             const prefix = s.draft.branding.numberPrefix;
-            const when = numberingDate(draft.details.date);
-            const { number, counter } = nextGuestNumber(s.guestCounter, prefix, when, isTakenNumber);
+            const { number, counter } = nextGuestNumber(s.guestCounter, prefix, { isTaken: isTakenNumber });
             const sign = (signatory: Signatory): Signatory => (s.rememberSignature ? signatory : { ...signatory, image: null });
             return {
               draft: {
