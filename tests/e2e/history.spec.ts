@@ -133,3 +133,58 @@ test("search narrows the list, and the history downloads as CSV", async ({ page 
   expect(csv).toContain(`${first},`);
   expect(csv).toContain("Maria Santos");
 });
+
+async function backUp(page: Page, dialog: Locator): Promise<string> {
+  const downloadPromise = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Back up" }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/^Receipts backup \d{4}-\d{2}-\d{2}\.json$/);
+  return download.path();
+}
+
+test("a backup brings the history back after it was erased", async ({ page }) => {
+  await page.goto("/");
+  await fillValidReceipt(page);
+  await turnOnHistory(page);
+  const number = await issueReceipt(page);
+
+  const dialog = await openHistory(page);
+  await expect(dialog.getByText("Not backed up yet.").first()).toBeVisible();
+  const file = await backUp(page, dialog);
+  await expect(dialog.getByRole("status")).toContainText("Backup saved: 1 receipt.");
+  await expect(dialog.getByText("Last backup: today.")).toBeVisible();
+
+  await dialog.getByRole("button", { name: "Turn off history" }).click();
+  await dialog.getByRole("button", { name: "Yes, continue" }).click();
+  await dialog.getByRole("button", { name: "Turn on history" }).click();
+  await expect(dialog.getByText("No receipts yet.")).toBeVisible();
+
+  await dialog.getByLabel("Backup file to restore").setInputFiles(file);
+  await expect(dialog.getByRole("status")).toContainText("Restored 1 receipt.");
+  await expect(dialog.getByRole("listitem").filter({ hasText: number })).toContainText("Juan Dela Cruz");
+});
+
+test("a backup locked with a password opens only with that password", async ({ page }) => {
+  await page.goto("/");
+  await fillValidReceipt(page);
+  await turnOnHistory(page);
+  await issueReceipt(page);
+
+  const dialog = await openHistory(page);
+  await dialog.getByLabel("Lock the backup with a password").check();
+  await dialog.getByLabel("Backup password").fill("mango 22");
+  const file = await backUp(page, dialog);
+  await expect(dialog.getByRole("status")).toContainText("locked with your password");
+  expect(await readFile(file, "utf8")).not.toContain("Juan Dela Cruz");
+
+  await dialog.getByLabel("Backup file to restore").setInputFiles(file);
+  const unlock = dialog.getByLabel("This backup is locked. Enter its password.");
+  await unlock.fill("wrong");
+  await dialog.getByRole("button", { name: "Unlock and restore" }).click();
+  await expect(dialog.getByRole("status")).toContainText("That password does not open this backup.");
+
+  await unlock.fill("mango 22");
+  await dialog.getByRole("button", { name: "Unlock and restore" }).click();
+  await expect(dialog.getByRole("status")).toContainText("Everything in this backup is already on this device.");
+  await expect(dialog.getByRole("listitem")).toHaveCount(1);
+});

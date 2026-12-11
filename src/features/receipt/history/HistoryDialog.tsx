@@ -7,6 +7,8 @@ import { todayIso } from "../model/defaults";
 import type { ReceiptDraft } from "../model/types";
 import { newId } from "../store/ids";
 import { useReceiptStore } from "../store/use-receipt-store";
+import { backupReminder } from "./backup";
+import { BackupPanel } from "./BackupPanel";
 import { HistoryRow, type RowAction } from "./HistoryRow";
 import {
   duplicateDraft,
@@ -57,8 +59,9 @@ function OptIn({ onTurnOn }: { onTurnOn: () => void }) {
       </p>
       <p className="field__hint">
         Copies include signatures. They stay on this device only and are never uploaded. Clearing your browser data
-        erases them, so download the CSV now and then as a backup.
+        erases them, so make a backup now and then.
       </p>
+      <p className="field__hint">Moving from another phone? Turn on history, then choose Restore from backup.</p>
       <button type="button" className="btn btn--primary" onClick={onTurnOn}>
         Turn on history
       </button>
@@ -71,6 +74,7 @@ export function HistoryDialog({ onClose, onLoaded }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const keepHistory = useReceiptStore((s) => s.keepHistory);
   const historyLink = useReceiptStore((s) => s.historyLink);
+  const lastBackupAt = useReceiptStore((s) => s.lastBackupAt);
   const { status, records, error, load, voidReceipt, erase } = useHistoryStore();
   const [query, setQuery] = useState("");
   const [pending, setPending] = useState<Pending | null>(null);
@@ -84,6 +88,7 @@ export function HistoryDialog({ onClose, onLoaded }: Props) {
   const entries = useMemo(() => summarizeAll(records), [records]);
   const found = searchEntries(entries, query);
   const totals = periodTotals(entries, today);
+  const reminder = backupReminder(lastBackupAt, records.length, new Date());
 
   function turnOn(): void {
     useReceiptStore.getState().setKeepHistory(true);
@@ -198,6 +203,11 @@ export function HistoryDialog({ onClose, onLoaded }: Props) {
             <Totals label="Today" totals={totals.today} />
             <Totals label="This month" totals={totals.month} />
           </dl>
+          {reminder?.isOverdue && (
+            <p className="notice notice--quiet hist__nudge">
+              {reminder.text} <a href="#hist-backup-title">Back up now</a> so a lost phone does not lose your receipts.
+            </p>
+          )}
           <div className="hist__tools">
             <TextField label="Search" hint="Receipt no., name, date or amount" value={query} onChange={setQuery} />
             <button type="button" className="btn btn--secondary" onClick={downloadCsv} aria-disabled={found.length === 0}>
@@ -228,6 +238,8 @@ export function HistoryDialog({ onClose, onLoaded }: Props) {
               {found.length}.
             </p>
           )}
+
+          <BackupPanel />
 
           <div className="hist__foot">
             <button type="button" className="btn btn--ghost btn--danger" onClick={turnOff}>

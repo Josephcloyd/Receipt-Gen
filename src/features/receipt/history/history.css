@@ -145,6 +145,48 @@
   border-radius: var(--radius);
   background: var(--danger-soft);
 }
+.hist__nudge {
+  margin-bottom: 14px;
+  font-size: 14px;
+}
+.hist__nudge a {
+  color: var(--brand);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.hist__backup {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  scroll-margin-top: 72px; /* clear of the sticky header when the reminder links here */
+}
+.hist__backup > .field,
+.hist__unlock {
+  width: min(100%, 360px);
+}
+.hist__backup-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.hist__subheading {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  scroll-margin-top: 72px;
+}
+.hist__unlock {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
 .hist__foot {
   margin-top: 14px;
   padding-top: 12px;

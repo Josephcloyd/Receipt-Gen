@@ -3,7 +3,8 @@
 import { create } from "zustand";
 import type { ReceiptDraft } from "../model/types";
 import { newId } from "../store/ids";
-import { eraseRecords, isHistorySupported, loadRecords, saveRecord } from "./history-db";
+import { mergeRecords, type MergeResult } from "./backup";
+import { eraseRecords, isHistorySupported, loadRecords, saveRecord, saveRecords } from "./history-db";
 import { linkOf, recordIssued, voidRecord, type HistoryLink, type HistoryRecord } from "./model";
 
 export type HistoryStatus = "idle" | "loading" | "ready" | "unavailable";
@@ -24,14 +25,20 @@ export interface HistoryActions {
   voidReceipt(id: string, reason: string): Promise<boolean>;
   /** True once nothing is left on the device. */
   erase(): Promise<boolean>;
+  /** Adds receipts from a backup (never deleting or doubling); null if they could not be stored. */
+  restore(records: readonly HistoryRecord[]): Promise<MergeResult | null>;
 }
 
 const SAVE_FAILED = "This receipt could not be added to the history on this device. Your receipt itself is fine.";
 const LOAD_FAILED = "The receipt history on this device could not be opened (private browsing can block it).";
+const RESTORE_FAILED = "The backup could not be added to this device's history. Nothing was changed. Try again.";
 const ERASE_FAILED = "The history could not be erased. Try again, or clear this site's data in your browser settings.";
 
-const withRecord = (records: readonly HistoryRecord[], record: HistoryRecord): readonly HistoryRecord[] =>
-  [record, ...records.filter((r) => r.id !== record.id)].sort((a, b) => b.issuedAt.localeCompare(a.issuedAt));
+/** The list with these records added or replaced, newest first. */
+const withRecords = (records: readonly HistoryRecord[], changed: readonly HistoryRecord[]): readonly HistoryRecord[] => {
+  const ids = new Set(changed.map((r) => r.id));
+  return [...changed, ...records.filter((r) => !ids.has(r.id))].sort((a, b) => b.issuedAt.localeCompare(a.issuedAt));
+};
 
 /**
  * Loads, saves and erases run one at a time, each seeing the result of the one
@@ -74,7 +81,7 @@ export const useHistoryStore = create<HistoryState & HistoryActions>()((set, get
         set({ error: SAVE_FAILED });
         return null;
       }
-      set((s) => ({ records: withRecord(s.records, record), error: null }));
+      set((s) => ({ records: withRecords(s.records, [record]), error: null }));
       return linkOf(record);
     }),
 
@@ -89,8 +96,21 @@ export const useHistoryStore = create<HistoryState & HistoryActions>()((set, get
         set({ error: SAVE_FAILED });
         return false;
       }
-      set((s) => ({ records: withRecord(s.records, voided), error: null }));
+      set((s) => ({ records: withRecords(s.records, [voided]), error: null }));
       return true;
+    }),
+
+  restore: (incoming) =>
+    inTurn(async () => {
+      const merged = mergeRecords(get().records, incoming);
+      try {
+        await saveRecords(merged.toSave);
+      } catch {
+        set({ error: RESTORE_FAILED });
+        return null;
+      }
+      set((s) => ({ records: withRecords(s.records, merged.toSave), error: null }));
+      return merged;
     }),
 
   erase: () =>

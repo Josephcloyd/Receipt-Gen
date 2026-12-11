@@ -49,7 +49,7 @@ type TextFieldProps = {
   hint?: string;
   error?: string;
   isRequired?: boolean;
-  type?: "text" | "email" | "url" | "tel" | "date" | "time";
+  type?: "text" | "email" | "url" | "tel" | "date" | "time" | "password";
   inputMode?: "text" | "decimal" | "numeric" | "email" | "tel" | "url";
   placeholder?: string;
   maxLength?: number;

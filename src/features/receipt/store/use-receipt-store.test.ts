@@ -96,6 +96,25 @@ describe("receipt store", () => {
     expect(store().draft.layout.showSignatures).toBe(false);
   });
 
+  it("on a fresh device, takes the business details from a restored backup", () => {
+    const restored = { ...store().draft.branding, businessName: "Dalisay Printing", numberPrefix: "DP-" };
+    store().adoptBranding(restored);
+    expect(store().draft.branding).toMatchObject({ businessName: "Dalisay Printing", numberPrefix: "DP-" });
+
+    store().adoptBranding({ ...restored, businessName: "Someone Else" });
+    expect(store().draft.branding.businessName).toBe("Dalisay Printing"); // never overwrites a set-up business
+  });
+
+  it("remembers the last backup until history is turned off or everything is cleared", () => {
+    store().setLastBackupAt("2026-12-11T09:00:00.000Z");
+    expect(store().lastBackupAt).toBe("2026-12-11T09:00:00.000Z");
+    store().setKeepHistory(false);
+    expect(store().lastBackupAt).toBeNull();
+    store().setLastBackupAt("2026-12-11T09:00:00.000Z");
+    store().clearAll();
+    expect(store().lastBackupAt).toBeNull();
+  });
+
   it("never writes signatures to localStorage", () => {
     store().updateSignatory("receivedBy", { image: SIGNATURE });
     store().setApprovedByEnabled(true);

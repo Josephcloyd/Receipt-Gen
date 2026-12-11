@@ -76,6 +76,26 @@ describe("history store", () => {
     expect(history().records[0].status).toBe("issued");
   });
 
+  it("restores receipts from a backup into memory and the device, without doubling any", async () => {
+    await history().load();
+    await history().record(receipt("001"), null);
+    const backedUp = history().records;
+    await history().erase();
+    await history().record(receipt("002"), null);
+
+    const result = await history().restore([...backedUp, ...history().records]);
+    expect(result).toMatchObject({ added: 1, updated: 0, skipped: 1 });
+    expect(history().records.map((r) => r.number).sort()).toEqual(["001", "002"]);
+    expect((await loadRecords()).map((r) => r.number).sort()).toEqual(["001", "002"]);
+  });
+
+  it("restoring nothing new changes nothing", async () => {
+    await history().load();
+    await history().record(receipt("001"), null);
+    expect(await history().restore(history().records)).toMatchObject({ added: 0, skipped: 1 });
+    expect(history().records).toHaveLength(1);
+  });
+
   it("erases the history from memory and the device", async () => {
     await history().load();
     await history().record(receipt("DE001"), null);

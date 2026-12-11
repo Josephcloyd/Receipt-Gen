@@ -93,6 +93,16 @@ export async function saveRecord(record: HistoryRecord): Promise<void> {
   await inStore("readwrite", (store) => store.put(record));
 }
 
+/** Writes several records in one transaction: all of them are stored, or none. */
+export async function saveRecords(records: readonly HistoryRecord[]): Promise<void> {
+  const [first, ...rest] = records;
+  if (!first) return;
+  await inStore("readwrite", (store) => {
+    for (const record of rest) store.put(record);
+    return store.put(first);
+  });
+}
+
 /** Removes every record (used by "turn off history" and "clear my data"). */
 export async function eraseRecords(): Promise<void> {
   await inStore("readwrite", (store) => store.clear());

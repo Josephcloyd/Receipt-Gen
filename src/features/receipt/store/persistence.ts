@@ -33,6 +33,7 @@ export interface PersistedSnapshot {
   /** Opt-in: keep a history of finished receipts on this device. */
   readonly keepHistory: boolean;
   readonly historyLink: HistoryLink | null;
+  readonly lastBackupAt: string | null;
 }
 
 const isRecord =(v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -205,6 +206,7 @@ export function restoreSnapshot(raw: unknown, fallback: PersistedSnapshot): Pers
     rememberSignature,
     keepHistory: p.keepHistory === true,
     historyLink: restoreHistoryLink(p.historyLink),
+    lastBackupAt: typeof p.lastBackupAt === "string" && !Number.isNaN(Date.parse(p.lastBackupAt)) ? p.lastBackupAt : null,
   };
 }
 

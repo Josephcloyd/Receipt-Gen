@@ -14,6 +14,7 @@ const fallback = (): PersistedSnapshot => ({
   rememberSignature: false,
   keepHistory: false,
   historyLink: null,
+  lastBackupAt: null,
 });
 
 describe("restoreSnapshot", () => {
@@ -44,6 +45,13 @@ describe("restoreSnapshot", () => {
       keepHistory: false,
       historyLink: null,
     });
+  });
+
+  it("restores when the history was last backed up, if it is a real time", () => {
+    const when = "2026-12-11T09:00:00.000Z";
+    expect(restoreSnapshot({ lastBackupAt: when }, fallback()).lastBackupAt).toBe(when);
+    expect(restoreSnapshot({ lastBackupAt: "soon" }, fallback()).lastBackupAt).toBeNull();
+    expect(restoreSnapshot({ lastBackupAt: 5 }, fallback()).lastBackupAt).toBeNull();
   });
 
   it("restores a partial payment, and gives older saves none", () => {

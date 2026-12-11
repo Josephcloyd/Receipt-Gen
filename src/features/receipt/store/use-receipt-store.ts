@@ -46,6 +46,8 @@ export interface ReceiptState {
   readonly keepHistory: boolean;
   /** The history record this receipt was issued as or opened from. */
   readonly historyLink: HistoryLink | null;
+  /** ISO time of the last history backup made on this device, for the reminder. */
+  readonly lastBackupAt: string | null;
 }
 
 export interface ReceiptActions {
@@ -87,6 +89,9 @@ export interface ReceiptActions {
   openFromHistory(draft: ReceiptDraft, link: HistoryLink): void;
   /** Start a new receipt from a prepared draft (duplicate, next payment): gets the next free number. */
   startFrom(draft: ReceiptDraft): void;
+  setLastBackupAt(when: string | null): void;
+  /** After a restore on a fresh device: use the backup's business details, never replacing ones already set up. */
+  adoptBranding(branding: Branding): void;
 }
 
 /** Applies an edit to the draft and clears verification (the user must re-check). */
@@ -132,7 +137,7 @@ const storage = createDebouncedStorage<PersistedSnapshot>(400, (snapshot) => ({
 
 export const useReceiptStore = create<ReceiptState & ReceiptActions>()(
   persist(
-    (set) => {
+    (set, get) => {
       const edit = (fn: DraftEdit): void => {
         set((s) => ({ draft: fn(s.draft), verified: false }));
       };
@@ -151,6 +156,7 @@ export const useReceiptStore = create<ReceiptState & ReceiptActions>()(
         rememberSignature: false,
         keepHistory: false,
         historyLink: null,
+        lastBackupAt: null,
 
         updateBranding: (patch) => edit((d) => ({ ...d, branding: { ...d.branding, ...patch } })),
         updateDetails: (patch) => edit((d) => ({ ...d, details: { ...d.details, ...patch } })),
@@ -230,6 +236,7 @@ export const useReceiptStore = create<ReceiptState & ReceiptActions>()(
             rememberSignature: false,
             keepHistory: false,
             historyLink: null,
+            lastBackupAt: null,
           });
           // remove the saved copy rather than storing a blank one
           void useReceiptStore.persist.clearStorage();
@@ -267,7 +274,17 @@ export const useReceiptStore = create<ReceiptState & ReceiptActions>()(
             layout: { ...d.layout, watermark: stampFor(d.layout.watermark, enabled) },
           })),
 
-        setKeepHistory: (keep) => set((s) => ({ keepHistory: keep, historyLink: keep ? s.historyLink : null })),
+        setKeepHistory: (keep) =>
+          set((s) => ({
+            keepHistory: keep,
+            historyLink: keep ? s.historyLink : null,
+            lastBackupAt: keep ? s.lastBackupAt : null,
+          })),
+        setLastBackupAt: (when) => set({ lastBackupAt: when }),
+        adoptBranding: (branding) => {
+          if (get().draft.branding.businessName.trim() !== "") return;
+          edit((d) => ({ ...d, branding }));
+        },
         setHistoryLink: (link) => set({ historyLink: link }),
         openFromHistory: (draft, link) => set({ draft, historyLink: link, verified: true }),
         startFrom: (draft) =>
@@ -305,6 +322,7 @@ export const useReceiptStore = create<ReceiptState & ReceiptActions>()(
         rememberSignature: s.rememberSignature,
         keepHistory: s.keepHistory,
         historyLink: s.historyLink,
+        lastBackupAt: s.lastBackupAt,
       }),
       merge: (persisted, current) => ({ ...current, ...restoreSnapshot(persisted, current) }),
     },
